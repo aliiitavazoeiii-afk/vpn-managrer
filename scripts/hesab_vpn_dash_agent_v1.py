@@ -92,8 +92,10 @@ def get(jid):
     if doc["state"] in ("queued","running") and time.time()-doc["at"]>20:
         p=subprocess.run(["systemctl","is-active","--quiet",unit(jid)],timeout=5)
         if p.returncode:
-            doc=dict(doc,state="uncertain",output="Worker ended without confirmed result. Inspect Maya1 before retry.")
-            if doc.get("action") not in READ:save(BASE/"review-required.json",{"job":jid})
+            doc=load(folder/"result.json")
+            if doc["state"] in ("queued","running"):
+                doc=dict(doc,state="uncertain",output="Worker ended without confirmed result. Inspect Maya1 before retry.")
+                if doc.get("action") not in READ:save(BASE/"review-required.json",{"job":jid})
     return dict(ok=True,job=jid,**doc)
 
 def start(req):
