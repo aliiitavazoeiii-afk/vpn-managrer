@@ -93,11 +93,14 @@ def get(jid):
         p=subprocess.run(["systemctl","is-active","--quiet",unit(jid)],timeout=5)
         if p.returncode:
             doc=dict(doc,state="uncertain",output="Worker ended without confirmed result. Inspect Maya1 before retry.")
+            if doc.get("action") not in READ:save(BASE/"review-required.json",{"job":jid})
     return dict(ok=True,job=jid,**doc)
 
 def start(req):
     with (BASE/"submit.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
+        if req["action"] not in READ and (BASE/"review-required.json").exists():
+            return {"ok":False,"error":"Prior mutation uncertain; inspect server and clear review latch manually"}
         current=BASE/"current.json"
         if current.exists():
             old=load(current)["job"]
@@ -117,6 +120,7 @@ def start(req):
         except (OSError,subprocess.SubprocessError):
             # Start failure can be ambiguous; never automatically retry.
             save(folder/"result.json",{"state":"uncertain","action":req["action"],"at":time.time(),"output":"Unable to confirm worker launch."})
+            if req["action"] not in READ:save(BASE/"review-required.json",{"job":jid})
             return {"ok":False,"error":"Worker launch uncertain","job":jid}
         return {"ok":True,"job":jid,"state":"queued"}
 
@@ -128,6 +132,10 @@ def pinned_source():
 
 def candidate_options(req,folder):
     ip=req["target"]
+    reserved={"94.184.4.38","185.215.230.221","5.10.249.206","152.237.230.159"}
+    for role in ("bh1","bh2"):
+        reserved.add(json.loads((Path("/etc/dual-ha/maya1-next")/role/"state.json").read_text())["foreign_ip"])
+    need(ip not in reserved,"Candidate must be distinct from known servers")
     # Only independently supplied fingerprint can authorize the candidate.
     scan=cmd("ssh-keyscan","-T","8","-t","ed25519",ip,timeout=12)
     keys=[]
@@ -178,12 +186,16 @@ def execute(req,folder):
             print("WARNINGS",name,"last_24h_count_up_to_50="+str(len(rows)))
         return
     op=operator(req,folder)
-    if action in ("status","health","audit","optimizer","standby-check"):
+    if action in ("status","health","audit","standby-check"):
         subprocess.run([str(OP),action],stdin=subprocess.DEVNULL,check=True,timeout=150)
         return
     with open("/run/solo-direct-operator-v2.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if action=="replace":op["stage_replace"](req["target"])
+        if action=="optimizer":
+            op["guard"]()
+            subprocess.run([str(OP),action],stdin=subprocess.DEVNULL,check=True,timeout=150)
+            op["guard"]()
+        elif action=="replace":op["stage_replace"](req["target"])
         elif action=="switch-primary":op["switch"]("primary")
         elif action=="switch-standby":op["switch"]("standby")
         elif action=="standby-off":op["standby_off"]()
@@ -212,7 +224,11 @@ def worker(jid):
             print("DASH_JOB_ERROR "+type(exc).__name__,flush=True)
         finally:
             sys.stdout.flush();sys.stderr.flush()
-            save(folder/"result.json",{"state":state,"action":req["action"],"at":time.time(),"output":safe_output(log)})
+            output=safe_output(log)
+            if any(x in output for x in ("ROLLBACK_REQUIRES_MANUAL_REVIEW","LOCAL_ROLLBACK_REQUIRES_MANUAL_REVIEW")):
+                state="uncertain"
+                save(BASE/"review-required.json",{"job":jid})
+            save(folder/"result.json",{"state":state,"action":req["action"],"at":time.time(),"output":output})
     return 0 if state=="success" else 1
 
 def self_test():
