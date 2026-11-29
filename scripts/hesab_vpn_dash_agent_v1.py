@@ -290,6 +290,8 @@ def worker(jid):
         finally:
             sys.stdout.flush();sys.stderr.flush()
             output=safe_output(log,req["action"])
+            if req["action"]=="health" and not any(line.startswith("Health: ") for line in output.splitlines()):
+                output=(output+"\nHealth: UNVERIFIED (check did not complete)").strip()
             if any(x in output for x in ("ROLLBACK_REQUIRES_MANUAL_REVIEW","LOCAL_ROLLBACK_REQUIRES_MANUAL_REVIEW")):
                 state="uncertain"
                 save(BASE/"review-required.json",{"job":jid})
@@ -307,6 +309,19 @@ def self_test():
         log=Path(tmp)/"health.log"
         log.write_text("SERVICE old ACTIVE\nSOCKS 18080 NOT_VERIFIED\nHealth: HEALTHY\nDASH_JOB_OK\n")
         assert safe_output(log,"health")=="Health: HEALTHY"
+    from unittest.mock import patch
+    import io
+    fake={"configs":lambda:(None,None,None,"primary"),
+          "PORTS":{"primary":21101},
+          "meta":lambda role:{"foreign_ip":"82.152.132.159"}}
+    capture=io.StringIO()
+    with patch.object(sys.modules[__name__],"cmd",side_effect=[
+        'LISTEN users:(("xray",pid=1))',
+        "ip=82.152.132.159\nDASH_TTFB=0.185",
+        "200 5000000 1000000"]) as command,contextlib.redirect_stdout(capture):
+        simple_health(fake)
+    assert "Health: HEALTHY" in capture.getvalue() and "Download speed: 8.00 Mbps" in capture.getvalue()
+    assert all("127.0.0.1:21101" in c.args for c in command.call_args_list[1:])
     for payload in ({"op":"start","action":"status","shell":"id"},{"op":"start","action":"optimizer"},{"op":"get","job":"../bad"},{"op":"start","action":"replace","target":"127.0.0.1","fingerprint":"SHA256:"+"a"*43,"confirm":"REPLACE 127.0.0.1"}):
         try:valid(payload)
         except (ValueError,TypeError):pass
