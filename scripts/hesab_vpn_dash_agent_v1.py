@@ -6,6 +6,7 @@ import fcntl
 import hashlib
 import ipaddress
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -173,6 +174,62 @@ def operator(req,folder):
     ns["confirm"]=confirmed
     return ns
 
+HEALTH_PREFIXES=("Connection: ","VPN port: ","Internet: ","HTTPS response: ","Download speed: ","Health: ")
+
+def health_metrics(text):
+    parts=text.strip().split()
+    if len(parts)!=3:raise ValueError("Invalid speed measurement")
+    code,size,speed=parts
+    size=float(size);speed=float(speed)
+    if code!="200" or size!=5000000 or not math.isfinite(speed) or speed<=0:
+        raise ValueError("Incomplete download")
+    return speed*8/1000000
+
+def simple_health(op):
+    """One active route only, bounded 5 MB HTTPS download; read-only."""
+    try:
+        _,_,_,route=op["configs"]()
+        port=op["PORTS"][route]
+        expected=op["meta"](route)["foreign_ip"]
+    except (RuntimeError,OSError,ValueError,KeyError,subprocess.SubprocessError):
+        print("Health: UNVERIFIED (active route could not be identified)",flush=True)
+        raise
+    listeners=cmd("ss","-Hlnpt","( sport = :443 )",timeout=5)
+    vpn_ready="xray" in listeners.lower()
+    print("VPN port: 443 - "+("LISTENING" if vpn_ready else "NOT VERIFIED"),flush=True)
+    base=["curl","-q","-4","--noproxy","","--socks5-hostname","127.0.0.1:"+str(port),
+          "--connect-timeout","5","--max-time","15","-fsS"]
+    try:
+        trace=cmd(*base,"-w","\nDASH_TTFB=%{time_starttransfer}\n","https://www.cloudflare.com/cdn-cgi/trace",timeout=18)
+        ips=[x[3:] for x in trace.splitlines() if x.startswith("ip=")]
+        timings=[float(x.split("=",1)[1]) for x in trace.splitlines() if x.startswith("DASH_TTFB=")]
+        if ips!=[expected] or len(timings)!=1 or not math.isfinite(timings[0]) or timings[0]<=0:
+            raise ValueError("Unexpected egress or timing")
+    except (OSError,ValueError,subprocess.SubprocessError):
+        print("Connection: FAILED",flush=True)
+        print("Internet: NOT VERIFIED",flush=True)
+        print("HTTPS response: N/A",flush=True)
+        print("Download speed: N/A",flush=True)
+        print("Health: FAILED",flush=True)
+        raise
+    print("Connection: CONNECTED",flush=True)
+    print("Internet: HTTPS VERIFIED",flush=True)
+    print("HTTPS response: "+str(round(timings[0]*1000))+" ms",flush=True)
+    speed_ok=False
+    try:
+        result=cmd(*base,"--max-time","25","--max-filesize","5000000",
+                   "-o","/dev/null","-w","%{http_code} %{size_download} %{speed_download}",
+                   "https://speed.cloudflare.com/__down?bytes=5000000",timeout=28)
+        mbps=health_metrics(result)
+        print("Download speed: "+format(mbps,".2f")+" Mbps (5 MB sample)",flush=True)
+        speed_ok=True
+    except (OSError,ValueError,subprocess.SubprocessError):
+        print("Download speed: N/A (test incomplete)",flush=True)
+    if not vpn_ready:
+        print("Health: FAILED (VPN listener missing)",flush=True)
+        raise ValueError("VPN listener missing")
+    print("Health: "+("HEALTHY" if speed_ok else "PARTIAL (speed unavailable)"),flush=True)
+
 def execute(req,folder):
     action=req["action"]
     if action=="candidate-key":
@@ -188,7 +245,12 @@ def execute(req,folder):
             print("WARNINGS",name,"last_24h_count_up_to_50="+str(len(rows)))
         return
     op=operator(req,folder)
-    if action in ("status","health","audit","standby-check"):
+    if action=="health":
+        with open("/run/solo-direct-operator-v2.lock","a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            simple_health(op)
+        return
+    if action in ("status","audit","standby-check"):
         subprocess.run([str(OP),action],stdin=subprocess.DEVNULL,check=True,timeout=150)
         return
     with open("/run/solo-direct-operator-v2.lock","a") as lock:
@@ -203,10 +265,11 @@ def execute(req,folder):
         elif action=="standby-off":op["standby_off"]()
         else:raise ValueError("Unsupported operation")
 
-def safe_output(log):
+def safe_output(log,action=None):
     lines=[]
+    prefixes=HEALTH_PREFIXES if action=="health" else PREFIXES
     for line in log.read_text(errors="replace").splitlines():
-        if line.startswith(PREFIXES):
+        if line.startswith(prefixes):
             line="".join(c for c in line if c.isprintable())
             lines.append(line[:400])
     return "\n".join(lines[-100:])[:24000]
@@ -226,7 +289,7 @@ def worker(jid):
             print("DASH_JOB_ERROR "+type(exc).__name__,flush=True)
         finally:
             sys.stdout.flush();sys.stderr.flush()
-            output=safe_output(log)
+            output=safe_output(log,req["action"])
             if any(x in output for x in ("ROLLBACK_REQUIRES_MANUAL_REVIEW","LOCAL_ROLLBACK_REQUIRES_MANUAL_REVIEW")):
                 state="uncertain"
                 save(BASE/"review-required.json",{"job":jid})
@@ -235,6 +298,15 @@ def worker(jid):
 
 def self_test():
     assert valid({"op":"start","action":"status"})
+    assert health_metrics("200 5000000 1000000")==8.0
+    for bad in ("200 4999999 1000000","404 5000000 1000000","200 5000000 nan","200 5000000 0"):
+        try:health_metrics(bad)
+        except ValueError:pass
+        else:raise AssertionError("Invalid speed measurement accepted")
+    with tempfile.TemporaryDirectory() as tmp:
+        log=Path(tmp)/"health.log"
+        log.write_text("SERVICE old ACTIVE\nSOCKS 18080 NOT_VERIFIED\nHealth: HEALTHY\nDASH_JOB_OK\n")
+        assert safe_output(log,"health")=="Health: HEALTHY"
     for payload in ({"op":"start","action":"status","shell":"id"},{"op":"start","action":"optimizer"},{"op":"get","job":"../bad"},{"op":"start","action":"replace","target":"127.0.0.1","fingerprint":"SHA256:"+"a"*43,"confirm":"REPLACE 127.0.0.1"}):
         try:valid(payload)
         except (ValueError,TypeError):pass
