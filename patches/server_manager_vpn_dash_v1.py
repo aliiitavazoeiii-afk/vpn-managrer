@@ -76,14 +76,14 @@ _SM1_HTML=r'''{% extends "base.html" %}
 #sm1 *{box-sizing:border-box}
 #sm1 .sm1-back{display:inline-block;color:#b6bfd0;text-decoration:none;font-size:12px;margin-bottom:13px}
 #sm1 .sm1-console{background:#111827;border:1px solid #334155;border-radius:18px;padding:23px 25px;box-shadow:0 10px 30px #0003}
-#sm1 .sm1-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;direction:ltr}
+#sm1 .sm1-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;direction:rtl}
 #sm1 .sm1-header strong{font:700 18px system-ui,sans-serif;color:#4ade80;letter-spacing:.3px}
 #sm1 .sm1-status{color:#9ca3af;font-size:11px}
 #sm1 .sm1-rule{height:1px;background:#374151;margin:18px 0}
-#sm1 .sm1-caption{font:500 12px system-ui,sans-serif;color:#9ca3af;text-align:left;direction:ltr;margin-bottom:8px;letter-spacing:.8px}
-#sm1 .sm1-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;direction:ltr}
+#sm1 .sm1-caption{font:500 12px system-ui,sans-serif;color:#9ca3af;text-align:right;direction:rtl;margin-bottom:8px;letter-spacing:.8px}
+#sm1 .sm1-menu{display:grid;grid-template-columns:1fr;gap:4px;direction:rtl}
 #sm1 button{font:inherit;cursor:pointer;border:1px solid #334155;border-radius:9px;background:#172233;color:#e2e8f0;padding:11px 12px;transition:background .15s}
-#sm1 .sm1-menu button{display:flex;gap:12px;align-items:center;text-align:left;background:transparent;border-color:transparent;font:500 14px system-ui,sans-serif}
+#sm1 .sm1-menu button{display:flex;gap:12px;align-items:center;text-align:right;background:transparent;border-color:transparent;font:500 14px system-ui,sans-serif}
 #sm1 .sm1-menu button span{font:700 14px ui-monospace,monospace;color:#4ade80}
 #sm1 button:hover,#sm1 .sm1-menu button:hover{background:#203246;border-color:#425568}
 #sm1 button:disabled{opacity:.4;cursor:not-allowed}
