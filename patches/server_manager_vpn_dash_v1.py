@@ -98,7 +98,7 @@ _SM1_HTML=r'''{% extends "base.html" %}
  font:12px/1.75 ui-monospace,monospace;background:#0b1220;color:#b6e4cc;border:1px solid #273548;padding:15px;border-radius:10px;margin:12px 0 0}
 #sm1 .sm1-hidden{display:none!important}
 #sm1 .sm1-error{color:#fca5a5}
-@media(max-width:600px){#sm1 .sm1-console{padding:16px}#sm1 .sm1-menu{grid-template-columns:1fr}#sm1 .sm1-header strong{font-size:16px}}
+@media(max-width:600px){ #sm1 .sm1-console{padding:16px}#sm1 .sm1-menu{grid-template-columns:1fr}#sm1 .sm1-header strong{font-size:16px}}
 </style>
 <div id="sm1">
  <a class="sm1-back" href="/control-room">بازگشت به اتاق کنترل ←</a>
@@ -239,8 +239,8 @@ _SM1_STYLE=r'''
  padding:7px 10px;font:600 11px system-ui,sans-serif;white-space:nowrap;cursor:pointer}
 #c2-root .sm1-open:hover,#c2-root .sm1-open:focus-visible{background:#40366c;border-color:#b4a2ff;outline:2px solid #9580ff44}
 #c2-root .sm1-space{flex:0 0 98px;min-width:0}
-@media(max-width:900px){#c2-root .sm1-open{font-size:10px;padding:6px 7px}#c2-root .sm1-space{flex-basis:88px}}
-@media(max-width:390px){#c2-root .sm1-open{top:65px;left:50%}#c2-root .sm1-space{display:none}#c2-root .c4-card-top{margin-bottom:34px}}
+@media(max-width:900px){ #c2-root .sm1-open{font-size:10px;padding:6px 7px}#c2-root .sm1-space{flex-basis:88px}}
+@media(max-width:390px){ #c2-root .sm1-open{top:65px;left:50%}#c2-root .sm1-space{display:none}#c2-root .c4-card-top{margin-bottom:34px}}
 </style>
 '''
 _SM1_MAIN=_SM1_MAIN.replace(_SM1_TOP,_SM1_TOP_NEW,1).replace(_SM1_REACH,'   create("span","",top,"sm1-space");\n'+_SM1_REACH,1)
