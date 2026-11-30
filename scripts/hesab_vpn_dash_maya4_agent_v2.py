@@ -19,7 +19,7 @@ import time
 BASE=Path("/var/lib/hesab-vpn-dash-v1")
 AGENT=Path("/usr/local/sbin/hesab-vpn-dash-agent")
 OP=Path("/opt/solo-backhaul/operator-v2/maya4_solo_operator_v2.py")
-OP_BLOB="3ddd06fb596d8aa43c3719969753c749f58d3e0e"
+OP_BLOB="4492d96f554996c008eb108bfd11c221dc88cfbc"
 KEY=Path("/root/.ssh/hesab_vpn_candidate")
 CONFIRM={"optimizer":"OPTIMIZE"}
 READ={"status","health","audit","logs","standby-check","candidate-key"}
@@ -66,11 +66,11 @@ def valid(req):
     elif action in CONFIRM:
         need(set(req)=={"op","action","confirm"} and req["confirm"]==CONFIRM[action],"Confirmation mismatch")
     elif action=="replace-permanent":
-        need(set(req)=={"op","action","target","fingerprint","password","confirm"},"Unexpected replacement fields")
-        target=req["target"];password=req["password"];fingerprint=req["fingerprint"]
+        need(set(req) in ({"op","action","target","password","confirm"},{"op","action","target","fingerprint","password","confirm"}),"Unexpected replacement fields")
+        target=req["target"];password=req["password"];fingerprint=req.get("fingerprint")
         need(isinstance(target,str) and str(ipaddress.IPv4Address(target))==target and ipaddress.IPv4Address(target).is_global,"Invalid target")
         need(isinstance(password,str) and 0<len(password)<=512 and not any(x in password for x in ("\r","\n","\0")),"Invalid password")
-        need(isinstance(fingerprint,str) and re.fullmatch(r"SHA256:[A-Za-z0-9+/]{43}",fingerprint),"Invalid verified host key fingerprint")
+        need(fingerprint is None or (isinstance(fingerprint,str) and re.fullmatch(r"SHA256:[A-Za-z0-9+/]{43}",fingerprint)),"Invalid verified host key fingerprint")
         need(req["confirm"]=="REPLACE "+target,"Confirmation mismatch")
     else: raise ValueError("Action not allowed")
     return req
@@ -158,7 +158,7 @@ def execute(req,folder):
         credential=Path(os.environ["CREDENTIALS_DIRECTORY"])/"maya4-password"
         password=credential.read_text()
         full=valid(dict(req,password=password))
-        data=json.dumps({k:full[k] for k in ("target","fingerprint","password")}).encode()+b"\n"
+        data=json.dumps({k:full[k] for k in ("target","fingerprint","password") if k in full}).encode()+b"\n"
         subprocess.run([str(OP),"replace","--request-stdin"],input=data,check=True,timeout=2320)
         return
     need(action in ("status","health","audit","logs","standby-check","optimizer"),"Action not allowed")
@@ -176,7 +176,7 @@ def safe_output(log,action=None):
 def worker(jid):
     folder=BASE/jobid(jid);req=load(folder/"request.json")
     if req.get("action")!="replace-permanent":req=valid(req)
-    else:need(set(req)=={"op","action","target","fingerprint","confirm"},"Invalid persisted replacement request")
+    else:need(set(req) in ({"op","action","target","confirm"},{"op","action","target","fingerprint","confirm"}),"Invalid persisted replacement request")
     save(folder/"result.json",{"state":"running","action":req["action"],"at":time.time(),"output":""})
     log=folder/"private.log"
     # Root-only raw journal. Browser sees only reviewed summary prefixes.
@@ -204,6 +204,8 @@ def self_test():
     assert valid({"op":"start","action":"optimizer","confirm":"OPTIMIZE"})
     req={"op":"start","action":"replace-permanent","target":"152.237.230.77","password":"test-only","fingerprint":"SHA256:"+"A"*43,"confirm":"REPLACE 152.237.230.77"}
     assert valid(req)==req
+    automatic={k:v for k,v in req.items() if k!="fingerprint"}
+    assert valid(automatic)==automatic
     for bad in (dict(req,password=""),dict(req,target="127.0.0.1"),dict(req,confirm="wrong")):
         try:valid(bad)
         except (ValueError,TypeError):pass
