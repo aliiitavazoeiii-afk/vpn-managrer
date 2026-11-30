@@ -34,7 +34,7 @@ def verify_message(data):
         if data["server"]=="maya4" and action not in ("status","health","audit","logs","standby-check","candidate-key","optimizer","replace-permanent"):
             raise ValueError("Maya4 permanent single-primary mode")
         if action=="replace-permanent":
-            if data["server"]!="maya4" or set(req)!={"op","action","target","fingerprint","password","confirm"}:
+            if data["server"]!="maya4" or set(req) not in ({"op","action","target","password","confirm"},{"op","action","target","fingerprint","password","confirm"}):
                 raise ValueError("Invalid permanent replacement")
             if not isinstance(req["password"],str) or not 0<len(req["password"])<=512:
                 raise ValueError("Invalid password")
