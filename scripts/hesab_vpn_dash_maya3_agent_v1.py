@@ -250,16 +250,13 @@ def execute(req,folder):
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             simple_health(op)
         return
-    if action in ("status","audit","standby-check"):
+    if action in ("status","audit","standby-check","optimizer"):
+        # Maya3 CLI optimizer obtains the shared lock and verifies its own guard.
         subprocess.run([str(OP),action],stdin=subprocess.DEVNULL,check=True,timeout=150)
         return
     with open("/run/solo-direct-operator-v2.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if action=="optimizer":
-            op["guard"]()
-            subprocess.run([str(OP),action],stdin=subprocess.DEVNULL,check=True,timeout=150)
-            op["guard"]()
-        elif action=="replace":op["stage_replace"](req["target"])
+        if action=="replace":op["stage_replace"](req["target"])
         elif action=="switch-primary":op["switch"]("primary")
         elif action=="switch-standby":op["switch"]("standby")
         elif action=="standby-off":op["standby_off"]()
