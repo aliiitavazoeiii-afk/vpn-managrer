@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from sms_azar_semantic_overlay_v3 import overlay_sms
 
 BASE_SHA="a61ddc9dd8cbf2363bedf2bbd73c3b10c63a29b3"
 BASE_BLOBS={
@@ -151,8 +152,18 @@ def main():
             out=desired
             typ="EXACT_BASE"
         else:
-            out=three_way(in_live,baseline,in_src,path)
-            typ="THREE_WAY_PRESERVED_CUSTOMIZATIONS"
+            try:
+                out=three_way(in_live,baseline,in_src,path)
+                typ="THREE_WAY_PRESERVED_CUSTOMIZATIONS"
+            except RuntimeError as err:
+                if (not str(err).startswith("THREE_WAY_CONFLICT ") or
+                    not path.startswith("patches/")):
+                    raise
+                # A customized operator SMS message might conflict with
+                # Git's old canonical copy. Never replace that message:
+                # only inject a small guard into its existing AST functions.
+                out=overlay_sms(path,current)
+                typ="AST_ANCHORED_SMS_GUARD_PRESERVED_LIVE_TEXT"
         if path=="patches/sms_native_v2.py":
             out=patch_embedded_waiting(out)
         destination=stage/path
