@@ -51,9 +51,13 @@ def _ews_expiry_label(expiry):
 def _ews_message(expiry):
     # Keep the existing Jinja filter signature, but never interpolate old expiry.
     # Exactly the same canonical text is used by the debt inbox and phone draft.
-    return _ABAN_SMS_PATTERN
+    return ("اطلاعیه تمدید قدیمی آذر منقضی شده و ارسال آن غیرفعال است."
+            if _ab_is_expired_azar_notice(_ABAN_SMS_PATTERN)
+            else _ABAN_SMS_PATTERN)
 
 def _ews_queue_impl(request,phone,db):
+    if _ab_is_expired_azar_notice(_ABAN_SMS_PATTERN):
+        return _ews_JSON({"ok":False,"code":"EXPIRED_AZAR_NOTICE_DISABLED"},status_code=409)
     # The admin login middleware already protects the dashboard.
     # Additionally refuse a cross-origin POST to avoid CSRF-like queue floods.
     origin=request.headers.get("origin","")
