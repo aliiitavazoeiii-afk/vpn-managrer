@@ -14,6 +14,8 @@ on:
       - "scripts/install_dynamic_portal_azar_sms_guard_v1.sh"
       - "scripts/test_portal_dynamic_azar_guard_v1.py"
       - "scripts/stage_dynamic_portal_azar_guard_v2.py"
+      - "scripts/sms_azar_semantic_overlay_v3.py"
+      - "scripts/test_sms_azar_semantic_overlay_v3.py"
       - "scripts/install_dynamic_portal_azar_sms_guard_v2.sh"
       - "scripts/test_dynamic_portal_compatible_merge_v2.py"
       - ".github/workflows/test-dynamic-jalali-azar-guard-v1.yml"
@@ -31,7 +33,9 @@ jobs:
       - name: Verify templates, message guards, month and year rollover
         run: python3 scripts/test_portal_dynamic_azar_guard_v1.py
       - name: Verify protected merging on customized live files
-        run: python3 scripts/test_dynamic_portal_compatible_merge_v2.py
+        run: |
+          python3 scripts/test_dynamic_portal_compatible_merge_v2.py
+          python3 scripts/test_sms_azar_semantic_overlay_v3.py
       - name: Verify both installer shells
         run: |
           bash -n scripts/install_dynamic_portal_azar_sms_guard_v1.sh
