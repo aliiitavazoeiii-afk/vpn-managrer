@@ -225,6 +225,10 @@ async def _bs_finish(request: _bs_Request, db: _bs_Session = _bs_Depends(get_db)
         db.rollback()
         return _bs_fail("UNKNOWN_INTENT", 403)
 
+    if _ab_is_expired_azar_notice(row["body"]):
+        db.rollback()
+        return _bs_fail("EXPIRED_AZAR_NOTICE_DISABLED",409)
+
     if row["status"] == "browser_submitted":
         db.commit()
         return {"ok":True,"status":"browser_submitted","moved":row["moved_count"],
