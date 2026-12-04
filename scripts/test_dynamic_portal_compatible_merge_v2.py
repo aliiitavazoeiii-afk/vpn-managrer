@@ -20,13 +20,18 @@ spec.loader.exec_module(m)
 with tempfile.TemporaryDirectory() as td:
     live=Path(td)/"custom.py"
     desired=Path(td)/"desired.py"
-    base=b"line1\nbilling_code=1\nrender_code=1\nend\n"
-    live.write_bytes(b"line1\nbilling_code=2  # operator customization\nrender_code=1\nend\n")
-    desired.write_bytes(b"line1\nbilling_code=1\nrender_code=2  # dynamic month fix\nend\n")
+    base=(b"line1\nbilling_code=1\n"
+          b"anchorA\nanchorB\nanchorC\nanchorD\nanchorE\n"
+          b"render_code=1\nend\n")
+    live.write_bytes(base.replace(
+        b"billing_code=1",b"billing_code=2  # operator customization"))
+    desired.write_bytes(base.replace(
+        b"render_code=1",b"render_code=2  # dynamic month fix"))
     merged=m.three_way(live,base,desired,"sample.py")
     assert b"billing_code=2  # operator customization" in merged
     assert b"render_code=2  # dynamic month fix" in merged
-    live.write_bytes(b"line1\nbilling_code=1\nrender_code=3  # conflicting customization\nend\n")
+    live.write_bytes(base.replace(
+        b"render_code=1",b"render_code=3  # conflicting customization"))
     try:
         m.three_way(live,base,desired,"sample.py")
     except RuntimeError as err:
