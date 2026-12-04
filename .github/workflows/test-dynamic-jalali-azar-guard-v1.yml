@@ -13,6 +13,9 @@ on:
       - "scripts/block_expired_azar_campaign_v1.sql"
       - "scripts/install_dynamic_portal_azar_sms_guard_v1.sh"
       - "scripts/test_portal_dynamic_azar_guard_v1.py"
+      - "scripts/stage_dynamic_portal_azar_guard_v2.py"
+      - "scripts/install_dynamic_portal_azar_sms_guard_v2.sh"
+      - "scripts/test_dynamic_portal_compatible_merge_v2.py"
       - ".github/workflows/test-dynamic-jalali-azar-guard-v1.yml"
   workflow_dispatch:
 permissions:
@@ -27,8 +30,12 @@ jobs:
         run: python3 -m pip install jdatetime==5.2.0
       - name: Verify templates, message guards, month and year rollover
         run: python3 scripts/test_portal_dynamic_azar_guard_v1.py
-      - name: Verify installer shell
-        run: bash -n scripts/install_dynamic_portal_azar_sms_guard_v1.sh
+      - name: Verify protected merging on customized live files
+        run: python3 scripts/test_dynamic_portal_compatible_merge_v2.py
+      - name: Verify both installer shells
+        run: |
+          bash -n scripts/install_dynamic_portal_azar_sms_guard_v1.sh
+          bash -n scripts/install_dynamic_portal_azar_sms_guard_v2.sh
       - name: Compile edited Python modules
         run: |
           python3 -m py_compile customer_portal/v2.py \
