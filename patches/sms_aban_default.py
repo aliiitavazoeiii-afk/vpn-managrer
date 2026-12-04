@@ -21,6 +21,14 @@ _ABAN_SMS_PATTERN = (
     "usersmanager.ir"
 )
 
+def _ab_is_expired_azar_notice(value):
+    """Retired 1/2 Azar 1405 renewal campaign; never enqueue it again."""
+    body=str(value or "")
+    return ("usersmanager.ir" in body and
+            any(term in body for term in
+                ("۲ آذر", "۱ آذر", "یکم آذر", "2 آذر", "1 آذر")))
+
+
 # The canonical debt reminder is operator-authored and deliberately has no
 # dynamic expiry placeholder. Other finance/SMS rules remain unchanged.
 _aban_tpl = TEMPLATES.get("debts.html", "")
@@ -30,7 +38,11 @@ _aban_textarea = _aban_re.compile(
     r'(<textarea\s+id="debt-message-\{\{ loop\.index0 \}\}"[^>]*>).*?(</textarea>)',
     flags=_aban_re.S,
 )
-_aban_display_text = _ABAN_SMS_PATTERN.replace("{expiry}", "{{ g.first_expiry|jdate }}")
+_aban_display_text = (
+    "اطلاعیه تمدید مربوط به آذر منقضی شده و ارسال آن غیرفعال است."
+    if _ab_is_expired_azar_notice(_ABAN_SMS_PATTERN)
+    else _ABAN_SMS_PATTERN.replace("{expiry}", "{{ g.first_expiry|jdate }}")
+)
 _aban_tpl, _aban_count = _aban_textarea.subn(
     lambda m: m.group(1) + _aban_display_text + m.group(2),
     _aban_tpl,
@@ -86,6 +98,9 @@ def _aban_debt_send(
     db: _SmsSession = _SmsDepends(get_db),
 ):
     """One canonical SMS per phone and actual due cycle; transfer due accounts atomically."""
+    if _ab_is_expired_azar_notice(_ABAN_SMS_PATTERN):
+        return _SmsRedirectResponse("/debts?sms_error=expired_azar_campaign",303)
+
     normalized = _sms_normalize_phone(phone)
     if not normalized:
         return _SmsRedirectResponse("/debts?sms_error=phone", 303)
