@@ -40,6 +40,10 @@ def _ns_clean_phone(raw):
 
 
 def _ns_enqueue(db, phone, source, message=""):
+    # No new queue or waiting transitions for an expired 1/2 Azar campaign.
+    if ((source=="debt" and _ab_is_expired_azar_notice(_ABAN_SMS_PATTERN))
+            or (source=="manual" and _ab_is_expired_azar_notice(message))):
+        return None,"EXPIRED_AZAR_NOTICE_DISABLED"
     _ns_setup(db)
     normalized=_ns_clean_phone(phone)
     if not normalized:
