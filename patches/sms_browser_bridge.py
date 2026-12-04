@@ -130,6 +130,9 @@ async def _bs_begin(request: _bs_Request, db: _bs_Session = _bs_Depends(get_db))
         return _bs_fail("INVALID_MESSAGE", 400)
     if source == "manual" and not requested_body.strip():
         return _bs_fail("INVALID_MESSAGE", 400)
+    if ((source=="debt" and _ab_is_expired_azar_notice(_ABAN_SMS_PATTERN))
+            or (source=="manual" and _ab_is_expired_azar_notice(requested_body))):
+        return _bs_fail("EXPIRED_AZAR_NOTICE_DISABLED",409)
 
     _bs_init(db)
     _bs_lock(db, phone)
