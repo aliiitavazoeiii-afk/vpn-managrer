@@ -5,6 +5,9 @@ from fastapi.responses import Response as _v2_Response
 import hashlib as _v2_hashlib
 import time as _v2_time
 import json as _v2_json
+from datetime import datetime as _v2_datetime
+from zoneinfo import ZoneInfo as _v2_ZoneInfo
+import jdatetime as _v2_jdatetime
 
 _V2_DIR = _v2_Path(__file__).resolve().parent
 _V2_CSS = (_V2_DIR / "v2.css").read_text(encoding="utf-8")
@@ -16,7 +19,31 @@ _V2_SAFARI = (_V2_DIR / "safari_required.html").read_text(encoding="utf-8")
 _V2_LOGO = (_V2_DIR / "logo.png").read_bytes()
 
 
+_V2_FA_MONTHS = (
+    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
+    "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
+)
+_V2_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+
+
+def _v2_notice_cutoff(as_of=None):
+    """First day of this Jalali month on day one, else the next Jalali month.
+
+    Presentation-only. Never changes billing intervals, subscriptions, dates,
+    payments, or user account status. Recalculated on EACH HTTP render using
+    Tehran local date, including Jalali year rollover after Esfand.
+    """
+    as_of = as_of or _v2_datetime.now(_v2_ZoneInfo("Asia/Tehran")).date()
+    current = _v2_jdatetime.date.fromgregorian(date=as_of)
+    year, month = current.year, current.month
+    if current.day > 1:
+        year, month = ((year+1, 1) if month == 12 else (year, month+1))
+    return ("یکم " + _V2_FA_MONTHS[month-1] + " "
+            + str(year).translate(_V2_FA_DIGITS))
+
+
 def _v2_render(source, **ctx):
+    ctx.setdefault("notice_cutoff", _v2_notice_cutoff())
     return HTMLResponse(jinja.from_string(source).render(**ctx))
 
 
