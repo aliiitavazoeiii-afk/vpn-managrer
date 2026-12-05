@@ -141,9 +141,9 @@ ELIGIBLE="$(compose exec -T db sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -A
 [[ "$ELIGIBLE" =~ ^[0-9]+$ ]] && (( ELIGIBLE > 0 )) || { echo "STOP=EMPTY_ELIGIBILITY_SET($ELIGIBLE)";exit 3; }
 echo "FROZEN_ELIGIBLE_USERS=$ELIGIBLE"
 
+MODIFIED=1  # Enable rollback before the first live file mutation.
 printf '\n\n' >> "$PORTAL";cat "$SRC/portal_survey.py" >> "$PORTAL"
 printf '\n\n' >> "$ADMIN";cat "$SRC/admin_survey.py" >> "$ADMIN"
-MODIFIED=1
 python3 -m py_compile "$PORTAL" "$ADMIN"
 echo '=== RESTART CUSTOMER PORTAL AND ADMIN ONLY (NO BUILD) ==='
 compose up -d --no-deps --no-build --force-recreate customer-portal app
