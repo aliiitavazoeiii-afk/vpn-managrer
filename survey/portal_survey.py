@@ -206,7 +206,7 @@ async def _surv_submit(request: _srv_Request):
 _SURV_GATED_EXACT = {'/','/payments/history','/pay','/pay-all',
                      '/payment/return','/payment/status','/payment/dismiss'}
 _SURV_GATED_PREFIXES = ('/pay/','/disable/','/my-file/','/my/',
-                        '/payment/success/',)
+                        '/payment/success/','/jafari/',)
 
 @app.middleware('http')
 async def _surv_gate(request: _srv_Request, call_next):
