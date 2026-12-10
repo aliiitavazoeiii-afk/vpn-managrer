@@ -76,7 +76,7 @@ class SurveyContract(unittest.TestCase):
         self.assertIn('action="/survey/identify"',self.ui)
         self.assertIn('__SURVEY_CSRF__',self.ui)
         self.assertIn("fetch('/survey/submit'",self.ui)
-        for i in range(1,8):
+        for i in range(1,7):
             self.assertIn(f'id="q{i}"',self.ui)
 
     def test_choices_match_backend_validation(self):
@@ -89,7 +89,7 @@ class SurveyContract(unittest.TestCase):
         example={
             'speed':'عالی','support':'عالی','uses':['اینستاگرام'],
             'operator':['ایرانسل'],'hours':['شب (۲۰ تا ۲۴)'],
-            'priority':'پایداری اتصال و قطع نشدن','opinion':'پشتیبانی عالی',
+            'opinion':'پشتیبانی عالی',
         }
         validate=self.env['_surv_validate']
         self.assertIsNotNone(validate(example))

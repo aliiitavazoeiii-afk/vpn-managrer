@@ -3,33 +3,33 @@
 <head>
 <meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4f7f3">
+<meta name="theme-color" content="#f6f7f9">
 <title>نظرسنجی حساب VPN</title>
 <style>
-:root{color-scheme:light;--ink:#17243a;--muted:#4e6073;--accent:#165d52;--line:#dce7e2;--paper:#fff;--wash:#edf4ee}
+:root{color-scheme:light;--ink:#16181b;--muted:#5f6670;--accent:#15171b;--line:#e5e8ed;--paper:#fff;--wash:#f7f8fa}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:#f4f7f3;color:var(--ink);font:16px/1.85 'Noto Sans Arabic',Tahoma,sans-serif}
+body{margin:0;background:#f6f7f9;color:var(--ink);font:16px/1.85 'Noto Sans Arabic',Tahoma,sans-serif}
 button,input,textarea{font:inherit}
 button,a,input,textarea{-webkit-tap-highlight-color:transparent}
 button{cursor:pointer}
-:focus-visible{outline:3px solid #157c6a;outline-offset:3px}
+:focus-visible{outline:3px solid #3f7ded;outline-offset:3px}
 .app{width:min(100% - 32px,690px);margin:auto;padding:28px 0 42px}
 .brand{display:flex;align-items:center;gap:12px;font-weight:800;margin-bottom:18px}
-.mark{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#133e37;color:#dcf6ad;font-size:23px}
-.content{background:var(--paper);border:1px solid var(--line);border-radius:26px;box-shadow:0 12px 40px #223a2a0d;overflow:hidden}
-.hero{background:#123d36;padding:clamp(23px,6vw,48px);color:#fff;position:relative;overflow:hidden}
-.hero::before,.hero::after{content:'';position:absolute;pointer-events:none;border:1px solid #b7ee8140;border-radius:50%;width:250px;height:250px;inset:auto auto -135px -65px}
+.mark{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#fff;border:1px solid var(--line);object-fit:contain;mix-blend-mode:multiply}
+.content{background:var(--paper);border:1px solid var(--line);border-radius:26px;box-shadow:0 12px 40px #1118270a;overflow:hidden}
+.hero{background:#f7f8fa;padding:clamp(23px,6vw,48px);color:var(--ink);border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.hero::before,.hero::after{content:'';position:absolute;pointer-events:none;border:1px solid #3f7ded22;border-radius:50%;width:250px;height:250px;inset:auto auto -135px -65px}
 .hero::after{width:320px;height:320px;inset:auto auto -170px -100px}
-.hero p{margin:0 0 8px;color:#dcf6ad;font-size:14px;font-weight:700}
+.hero p{margin:0 0 8px;color:#315b9d;font-size:14px;font-weight:700}
 .hero h1{margin:0;font-size:clamp(24px,5vw,39px);line-height:1.55;max-width:490px}
 .screen{padding:clamp(20px,5vw,38px)}
 .screen p{margin-top:0}
 .lead,.hint,.step-count,.hello p{color:var(--muted)}
 .step-count{color:var(--accent);font-size:14px;font-weight:700;margin-bottom:8px}
 .progress{padding:22px clamp(20px,5vw,38px) 0}
-progress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:99px;background:#e6eeea;accent-color:var(--accent)}
-progress::-webkit-progress-bar{border-radius:99px;background:#e6eeea}
+progress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:99px;background:#e9ecf1;accent-color:var(--accent)}
+progress::-webkit-progress-bar{border-radius:99px;background:#e9ecf1}
 progress::-webkit-progress-value{border-radius:99px;background:var(--accent)}
 progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
 .question-title,.success h2,.identify h2{font-size:clamp(21px,4vw,27px);line-height:1.55;margin:0 0 18px;font-weight:800}
@@ -38,17 +38,17 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .choices.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .choice,.primary,.back{min-height:50px;border:1px solid var(--line);border-radius:12px;padding:9px 13px;font-weight:700}
-.choice{background:#fbfcfa;color:var(--ink);font-size:14px;text-align:right}
+.choice{background:#f7f8fa;color:var(--ink);font-size:14px;text-align:right}
 .three .choice{text-align:center}
 .choice:hover,.back:hover{border-color:var(--accent)}
-.choice.is-selected{background:#e5f4e9;border-color:var(--accent);color:#12493c;box-shadow:inset 0 0 0 1px var(--accent)}
+.choice.is-selected{background:#e6f3ff;border-color:#3f7ded;color:#183d74;box-shadow:inset 0 0 0 1px #3f7ded}
 .primary{background:var(--accent);color:white;border-color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-width:145px}
-.primary:hover{background:#124a41}
+.primary:hover{background:#30343a}
 .primary:disabled,.back:disabled{opacity:.6;cursor:wait}
 .back{background:white;color:var(--ink)}
 .nav{display:flex;gap:10px;margin-top:22px;flex-direction:row-reverse}
 .nav .primary{flex:1}
-.field{display:block;width:100%;min-height:98px;padding:12px;border:1px solid #bacdc3;border-radius:12px;background:#fbfcfa;color:var(--ink);resize:vertical}
+.field{display:block;width:100%;min-height:98px;padding:12px;border:1px solid #d5d8de;border-radius:12px;background:#f7f8fa;color:var(--ink);resize:vertical}
 .field.small,.field.phone{min-height:50px}
 .field.phone{max-width:320px;direction:ltr}
 .field.opinion{min-height:150px}
@@ -61,14 +61,14 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head>
 <body>
 <div class="app" id="app">
-  <header class="brand"><span class="mark" aria-hidden="true">≋</span> حساب VPN</header>
+  <header class="brand"><img class="mark" src="/assets/logo.png" alt=""> حساب VPN</header>
   <main class="content" id="content">
     <div class="hero" id="hero">
       <p>نظرسنجی مشترکین</p>
       <h1>تجربهٔ شما از حساب VPN چطوره؟</h1>
     </div>
     <div class="progress" id="progressWrap" hidden>
-      <progress id="progress" max="7" value="1" aria-label="پیشرفت نظرسنجی"></progress>
+      <progress id="progress" max="6" value="1" aria-label="پیشرفت نظرسنجی"></progress>
     </div>
     <section class="screen identify" id="identify" hidden>
       <h2>شمارهٔ اشتراک‌تون رو وارد کنید</h2>
@@ -86,13 +86,13 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     </section>
     <section class="screen" id="intro" hidden>
       <div class="hello">
-        <p>با پاسخ به ۷ سؤال کوتاه دربارهٔ اتصال، پشتیبانی و نحوهٔ استفاده‌تون، به ما کمک کنید سرویس رو بهتر کنیم.</p>
+        <p>با پاسخ به ۶ سؤال کوتاه دربارهٔ اتصال، پشتیبانی و نحوهٔ استفاده‌تون، به ما کمک کنید سرویس رو بهتر کنیم.</p>
       </div>
       <button class="primary" type="button" id="start">بزن بریم</button>
     </section>
 
     <section class="screen" id="q1" hidden>
-      <p class="step-count">سؤال ۱ از ۷</p>
+      <p class="step-count">سؤال ۱ از ۶</p>
       <h1 class="question-title">چقدر از کیفیت اتصال و سرعت رضایت دارید؟</h1>
       <div class="choices three" data-field="speed" data-mode="single">
         <button class="choice" type="button" aria-pressed="false" data-value="ضعیف">ضعیف</button>
@@ -120,7 +120,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     </section>
 
     <section class="screen" id="q2" hidden>
-      <p class="step-count">سؤال ۲ از ۷</p>
+      <p class="step-count">سؤال ۲ از ۶</p>
       <h1 class="question-title">از پشتیبانی چقدر رضایت دارید؟</h1>
       <div class="choices three" data-field="support" data-mode="single">
         <button class="choice" type="button" aria-pressed="false" data-value="ضعیف">ضعیف</button>
@@ -139,7 +139,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     </section>
 
     <section class="screen" id="q3" hidden>
-      <p class="step-count">سؤال ۳ از ۷</p>
+      <p class="step-count">سؤال ۳ از ۶</p>
       <h1 class="question-title">موارد مصرف شما از VPN چیست؟</h1>
       <p class="hint">می‌تونید هر تعداد که می‌خواید انتخاب کنید.</p>
       <div class="choices" data-field="uses" data-mode="multiple">
@@ -165,7 +165,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     </section>
 
     <section class="screen" id="q4" hidden>
-      <p class="step-count">سؤال ۴ از ۷</p>
+      <p class="step-count">سؤال ۴ از ۶</p>
       <h1 class="question-title">بیشتر از اینترنت کدام اپراتورها استفاده می‌کنید؟</h1>
       <p class="hint">امکان انتخاب چند گزینه وجود داره.</p>
       <div class="choices" data-field="operator" data-mode="multiple">
@@ -188,25 +188,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     </section>
 
     <section class="screen" id="q5" hidden>
-      <p class="step-count">سؤال ۵ از ۷</p>
-      <h1 class="question-title">مهم‌ترین اولویت شما در استفاده از VPN چیست؟</h1>
-      <p class="hint">لطفاً فقط مهم‌ترین مورد رو انتخاب کنید.</p>
-      <div class="choices" data-field="priority" data-mode="single">
-        <button class="choice" type="button" aria-pressed="false" data-value="سرعت بالای دانلود و آپلود">سرعت بالای دانلود و آپلود</button>
-        <button class="choice" type="button" aria-pressed="false" data-value="پایداری اتصال و قطع نشدن">پایداری اتصال و قطع نشدن</button>
-        <button class="choice" type="button" aria-pressed="false" data-value="پینگ پایین">پینگ پایین</button>
-        <button class="choice" type="button" aria-pressed="false" data-value="اتصال سریع به VPN">اتصال سریع به VPN</button>
-        <button class="choice" type="button" aria-pressed="false" data-value="باز شدن بدون مشکل سایت‌ها و اپلیکیشن‌ها">باز شدن بدون مشکل سایت‌ها و اپلیکیشن‌ها</button>
-      </div>
-      <nav class="nav" aria-label="پیمایش مراحل">
-        <button class="back" type="button" data-go-back>قبلی</button>
-        <button class="primary" type="button" data-next="5">ادامه</button>
-      </nav>
-      <p class="error" id="error5" role="alert" hidden></p>
-    </section>
-
-    <section class="screen" id="q6" hidden>
-      <p class="step-count">سؤال ۶ از ۷</p>
+      <p class="step-count">سؤال ۵ از ۶</p>
       <h1 class="question-title">معمولاً در چه ساعاتی بیشتر از VPN استفاده می‌کنید؟</h1>
       <p class="hint">می‌تونید چند بازه زمانی رو انتخاب کنید.</p>
       <div class="choices" data-field="hours" data-mode="multiple">
@@ -219,20 +201,20 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
       </div>
       <nav class="nav" aria-label="پیمایش مراحل">
         <button class="back" type="button" data-go-back>قبلی</button>
-        <button class="primary" type="button" data-next="6">ادامه</button>
+        <button class="primary" type="button" data-next="5">ادامه</button>
       </nav>
-      <p class="error" id="error6" role="alert" hidden></p>
+      <p class="error" id="error5" role="alert" hidden></p>
     </section>
 
-    <section class="screen" id="q7" hidden>
-      <p class="step-count">سؤال ۷ از ۷</p>
+    <section class="screen" id="q6" hidden>
+      <p class="step-count">سؤال ۶ از ۶</p>
       <h1 class="question-title">در کل نظرت رو برامون بنویس.</h1>
       <textarea class="field opinion" id="opinion" placeholder="نظرتون رو اینجا بنویسید..." aria-label="نظر کلی شما" maxlength="2000" required></textarea>
       <nav class="nav" aria-label="پیمایش مراحل">
         <button class="back" type="button" data-go-back>قبلی</button>
         <button class="primary" type="button" id="submitSurvey">ثبت نظرسنجی</button>
       </nav>
-      <p class="error" id="error7" role="alert" hidden></p>
+      <p class="error" id="error6" role="alert" hidden></p>
     </section>
 
     <section class="screen success" id="success" hidden aria-live="polite">
@@ -248,7 +230,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
   const state={
     speed:'',speedIssues:[],speedDetails:'',
     support:'',supportDetails:'',
-    uses:[],usesOther:'',operator:[],operatorOther:'',priority:'',hours:[],opinion:''
+    uses:[],usesOther:'',operator:[],operatorOther:'',hours:[],opinion:''
   };
   let current=0;
   const mode="__SURVEY_MODE__";
@@ -256,19 +238,19 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
   let submitting=false;
   const surveyCsrf="__SURVEY_CSRF__";
   const $=id=>document.getElementById(id);
-  const screens=[$('intro'),...Array.from({length:7},(_,i)=>$('q'+(i+1))),$('success')];
+  const screens=[$('intro'),...Array.from({length:6},(_,i)=>$('q'+(i+1))),$('success')];
   const has=(name,value)=>Array.isArray(state[name])&&state[name].includes(value);
   function showScreen(index){
     current=index;
     screens.forEach((screen,i)=>{screen.hidden=i!==index});
     $('hero').hidden=index!==0;
-    $('progressWrap').hidden=index<1||index>7;
+    $('progressWrap').hidden=index<1||index>6;
     $('progress').value=index;
     $('panelLink').hidden=!portal;
     const heading=screens[index].querySelector('h1,h2') || $('hero').querySelector('h1');
     heading.tabIndex=-1;
     heading.focus({preventScroll:true});
-    if(index>=1&&index<=7) {$('error'+index).hidden=true;refreshChoices()}
+    if(index>=1&&index<=6) {$('error'+index).hidden=true;refreshChoices()}
     window.scrollTo({top:0,behavior:'instant'});
   }
   function refreshChoices(){
@@ -291,7 +273,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     box.hidden=false;
   }
   function clearError(){
-    if(current>=1&&current<=7) $('error'+current).hidden=true;
+    if(current>=1&&current<=6) $('error'+current).hidden=true;
   }
   function validate(step){
     if(step===1 && !state.speed) return 'لطفاً میزان رضایت از اتصال رو انتخاب کنید.';
@@ -300,16 +282,15 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     if(step===3 && has('uses','موارد دیگر') && !state.usesOther.trim()) return 'لطفاً موارد دیگر رو هم بنویسید.';
     if(step===4 && !state.operator.length) return 'لطفاً حداقل یک ارائه‌دهنده اینترنت رو انتخاب کنید.';
     if(step===4 && has('operator','سایر ارائه‌دهندگان') && !state.operatorOther.trim()) return 'لطفاً نام ارائه‌دهنده اینترنت رو بنویسید.';
-    if(step===5 && !state.priority) return 'لطفاً مهم‌ترین اولویت خودتون رو انتخاب کنید.';
-    if(step===6 && !state.hours.length) return 'لطفاً حداقل یک بازه زمانی رو انتخاب کنید.';
-    if(step===7 && !state.opinion.trim()) return 'لطفاً نظرتون رو بنویسید تا نظرسنجی ثبت بشه.';
+    if(step===5 && !state.hours.length) return 'لطفاً حداقل یک بازه زمانی رو انتخاب کنید.';
+    if(step===6 && !state.opinion.trim()) return 'لطفاً نظرتون رو بنویسید تا نظرسنجی ثبت بشه.';
     return '';
   }
   function goNext(step){
     if(step!==current) return;
     const message=validate(step);
     if(message){error(step,message);return;}
-    if(step<7) showScreen(step+1);
+    if(step<6) showScreen(step+1);
     else complete();
   }
   async function complete(){
@@ -327,9 +308,9 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
       });
       if(response.status===401) throw new Error('نشست شما منقضی شده. لطفاً صفحه را دوباره باز کنید.');
       if(!response.ok) throw new Error('خطا در ثبت پاسخ. لطفاً دوباره تلاش کنید.');
-      showScreen(8);
+      showScreen(7);
 
-    }catch(err){error(7,err.message||'خطا در ثبت پاسخ.');}
+    }catch(err){error(6,err.message||'خطا در ثبت پاسخ.');}
     finally{
       submitting=false;
       submit.disabled=back.disabled=false;
@@ -343,7 +324,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
     
     if(button.hasAttribute('data-go-back')) {showScreen(Math.max(0,current-1));return;}
     if(button.hasAttribute('data-next')) {goNext(Number(button.dataset.next));return;}
-    if(button.id==='submitSurvey') {goNext(7);return;}
+    if(button.id==='submitSurvey') {goNext(6);return;}
     if(!button.classList.contains('choice')) return;
     const group=button.closest('[data-field]');
     if(!group) return;
@@ -374,7 +355,7 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
   }else if(mode==='unavailable'){
     $('unavailable').hidden=false;
   }else{
-    showScreen(mode==='finished'?8:0);
+    showScreen(mode==='finished'?7:0);
   }
 })();
 </script>

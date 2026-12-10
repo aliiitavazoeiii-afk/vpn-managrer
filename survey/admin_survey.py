@@ -42,7 +42,7 @@ _SRMA_TEMPLATE = r'''{% extends "base.html" %}
  <td>{{ row.payload.speed if row.payload else '—' }}</td><td>{{ row.payload.support if row.payload else '—' }}</td>
  <td class="srv-value">{{ row.payload.uses|join('، ') if row.payload else '—' }}{% if row.payload and row.payload.usesOther %} ({{ row.payload.usesOther }}){% endif %}</td>
  <td class="srv-value">{% if row.payload %}اینترنت: {{ row.payload.operator|join('، ') }}{% if row.payload.operatorOther %} ({{ row.payload.operatorOther }}){% endif %}
-اولویت: {{ row.payload.priority }}
+{% if row.payload.priority %}اولویت: {{ row.payload.priority }}{% endif %}
 ساعت مصرف: {{ row.payload.hours|join('، ') }}{% else %}—{% endif %}</td>
  <td class="srv-detail">{% if row.payload %}نظر: {{ row.payload.opinion }}
 {% if row.payload.speedIssues %}مشکلات: {{ row.payload.speedIssues|join('، ') }}{% endif %}
