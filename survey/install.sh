@@ -168,6 +168,7 @@ from urllib.request import urlopen
 paths=[r.path for r in server.app.router.routes]
 assert paths.count('/survey')==1
 assert paths.count('/survey/submit')==1
+assert paths.count('/survey/identify')==1
 assert len([r for r in server.app.router.routes if r.path=='/login' and 'POST' in r.methods])==1
 assert urlopen('http://127.0.0.1:8091/health',timeout=4).status==200
 scope={'type':'http','method':'GET','path':'/','headers':[],'query_string':b'', 'server':('localhost',80)}
@@ -183,11 +184,14 @@ PY
 compose exec -T customer-portal python - <<'PY'
 import http.client
 c=http.client.HTTPConnection('127.0.0.1',8091,timeout=5)
-c.request('GET','/survey');r=c.getresponse();r.read();assert r.status in (302,303,307);c.close()
+c.request('GET','/survey');r=c.getresponse();body=r.read()
+assert r.status==200 and b'/survey/identify' in body and b'const mode="identify"' in body
+c.close()
 c=http.client.HTTPConnection('127.0.0.1',8091,timeout=5)
 c.request('POST','/survey/submit',body='{}',headers={'Content-Type':'application/json'})
 r=c.getresponse();r.read();assert r.status==401,r.status; c.close()
-print('UNAUTHENTICATED_SURVEY_ACCESS=BLOCKED')
+print('DIRECT_SURVEY_PAGE_AVAILABLE=YES')
+print('UNIDENTIFIED_SURVEY_SUBMISSION=BLOCKED')
 PY
 compose exec -T app python - <<'PY'
 from app import main as m
@@ -204,6 +208,7 @@ PY
 trap - EXIT
 echo 'SURVEY_INSTALL=SUCCESS'
 echo 'CUSTOMER_SURVEY_PATH=/survey'
+echo 'SHAREABLE_SURVEY_PATH=/survey?direct=1'
 echo 'ADMIN_SURVEY_PATH=/survey-results'
 echo "FROZEN_ELIGIBLE_USERS=$ELIGIBLE"
 echo 'CUSTOMER_SESSION_V2_OLD_COOKIES=REJECTED'

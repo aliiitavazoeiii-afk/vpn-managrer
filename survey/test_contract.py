@@ -68,12 +68,12 @@ class SurveyContract(unittest.TestCase):
         self.assertEqual(decoded,self.ui)
 
     def test_exact_visual_contract(self):
-        self.assertIn('data:image/jpeg;base64,',self.ui)
         self.assertIn('Noto Sans Arabic',self.ui)
         self.assertIn('بزن بریم',self.ui)
         self.assertIn('در کل نظرت رو برامون بنویس',self.ui)
-        self.assertIn('از همراهی و اعتمادتون سپاسگذاریم',self.ui)
-        self.assertIn('#e9ba3e',self.ui.lower())
+        self.assertIn('پاسخ شما ثبت شد',self.ui)
+        self.assertIn('id="progress"',self.ui)
+        self.assertIn('action="/survey/identify"',self.ui)
         self.assertIn('__SURVEY_CSRF__',self.ui)
         self.assertIn("fetch('/survey/submit'",self.ui)
         for i in range(1,8):
