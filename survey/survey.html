@@ -21,7 +21,7 @@ button{cursor:pointer}
 .hero{background:#f7f8fa;padding:clamp(23px,6vw,48px);color:var(--ink);border-bottom:1px solid var(--line);position:relative;overflow:hidden}
 .hero::before,.hero::after{content:'';position:absolute;pointer-events:none;border:1px solid #3f7ded22;border-radius:50%;width:250px;height:250px;inset:auto auto -135px -65px}
 .hero::after{width:320px;height:320px;inset:auto auto -170px -100px}
-.hero p{margin:0 0 8px;color:#315b9d;font-size:14px;font-weight:700}
+.screen :is(h1,h2)[tabindex="-1"]:focus,.hero h1[tabindex="-1"]:focus{outline:none}
 .hero h1{margin:0;font-size:clamp(24px,5vw,39px);line-height:1.55;max-width:490px}
 .screen{padding:clamp(20px,5vw,38px)}
 .screen p{margin-top:0}
@@ -57,15 +57,20 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
 .identify button{margin-top:16px}
 .success a{margin-top:8px}
 @media(max-width:440px){.app{padding-top:16px}.content{border-radius:20px}.choices:not(.three){grid-template-columns:1fr}.choice{padding-inline:7px}}
+.survey-art{display:none}
+@media(max-width:600px){
+  .survey-art{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;margin:20px auto 0;height:clamp(100px,21svh,155px);width:min(100%,360px);isolation:isolate}
+  .survey-art::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#e1ecfd,transparent 68%)}
+  .survey-art i{width:3px;height:var(--height);border-radius:8px;background:linear-gradient(180deg,#a4bcde,#d8e4f6)}
+}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet"></head>
 <body>
 <div class="app" id="app">
-  <header class="brand"><img class="mark" src="/assets/logo.png" alt=""> حساب VPN</header>
+  <header class="brand"><img class="mark" src="/assets/logo.png" alt=""> پنل مشترکین</header>
   <main class="content" id="content">
     <div class="hero" id="hero">
-      <p>نظرسنجی مشترکین</p>
-      <h1>تجربهٔ شما از حساب VPN چطوره؟</h1>
+      <h1>نظرسنجی</h1>
     </div>
     <div class="progress" id="progressWrap" hidden>
       <progress id="progress" max="6" value="1" aria-label="پیشرفت نظرسنجی"></progress>
@@ -223,6 +228,23 @@ progress::-moz-progress-bar{border-radius:99px;background:var(--accent)}
       <a class="primary" id="panelLink" href="/">ورود به پنل</a>
     </section>
   </main>
+  <div class="survey-art" aria-hidden="true">
+    <i style="--height:15px"></i>
+    <i style="--height:23px"></i>
+    <i style="--height:17px"></i>
+    <i style="--height:35px"></i>
+    <i style="--height:54px"></i>
+    <i style="--height:76px"></i>
+    <i style="--height:51px"></i>
+    <i style="--height:32px"></i>
+    <i style="--height:49px"></i>
+    <i style="--height:66px"></i>
+    <i style="--height:42px"></i>
+    <i style="--height:27px"></i>
+    <i style="--height:17px"></i>
+    <i style="--height:22px"></i>
+    <i style="--height:12px"></i>
+  </div>
 </div>
 <script>
 (()=>{
