@@ -21,9 +21,8 @@ AGENT=Path("/usr/local/sbin/hesab-vpn-dash-agent")
 OP=Path("/opt/solo-backhaul/operator-v2/solo_direct_operator_v2.py")
 OP_BLOB="8e5690cfcf92d2d40c91a27c273be66d062b6c3e"
 KEY=Path("/root/.ssh/hesab_vpn_candidate")
-CONFIRM={"optimizer":"OPTIMIZE","switch-primary":"SWITCH PRIMARY",
-         "switch-standby":"SWITCH STANDBY","standby-off":"STANDBY OFF"}
-READ={"status","health","audit","logs","standby-check","candidate-key"}
+CONFIRM={"optimizer":"OPTIMIZE"}
+READ={"status","health","audit","logs","standby-check"}
 PREFIXES=("IRAN_NODE ","XRAY_ACTIVE_SOCKS_PORT ","LOAD_BALANCER ",
  "HEALTH_CONTROLLER ","MODE ","ACTIVE_BACKHAUL ","FOREIGN_CONFIGURED_IP ",
  "TRANSPORT_SERVICE ","UPTIME ","DISK_FREE_GB ","MEM_AVAILABLE_KB ","SERVICE ",
@@ -63,12 +62,6 @@ def valid(req):
         need(set(req)=={"op","action"},"Unexpected read fields")
     elif action in CONFIRM:
         need(set(req)=={"op","action","confirm"} and req["confirm"]==CONFIRM[action],"Confirmation mismatch")
-    elif action=="replace":
-        need(set(req)=={"op","action","target","fingerprint","confirm"},"Invalid replacement fields")
-        ip=ipaddress.IPv4Address(req["target"])
-        need(ip.is_global and str(ip)==req["target"],"Public IPv4 required")
-        need(isinstance(req["fingerprint"],str) and re.fullmatch(r"SHA256:[A-Za-z0-9+/]{43}",req["fingerprint"]),"Verified ED25519 SHA256 fingerprint required")
-        need(req["confirm"]=="REPLACE "+str(ip),"Confirmation mismatch")
     else: raise ValueError("Action not allowed")
     return req
 
@@ -126,53 +119,6 @@ def start(req):
             if req["action"] not in READ:save(BASE/"review-required.json",{"job":jid})
             return {"ok":False,"error":"Worker launch uncertain","job":jid}
         return {"ok":True,"job":jid,"state":"queued"}
-
-def pinned_source():
-    need(OP.is_file() and not OP.is_symlink() and OP.stat().st_uid==0,"Operator V2 missing")
-    raw=OP.read_bytes()
-    need(hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==OP_BLOB,"Operator version differs; refused")
-    return raw.decode()
-
-def candidate_options(req,folder):
-    ip=req["target"]
-    reserved={"94.184.4.38","185.215.230.221","5.10.249.206","152.237.230.159"}
-    for role in ("bh1","bh2"):
-        reserved.add(json.loads((Path("/etc/dual-ha/maya1-next")/role/"state.json").read_text())["foreign_ip"])
-    need(ip not in reserved,"Candidate must be distinct from known servers")
-    # Only independently supplied fingerprint can authorize the candidate.
-    scan=cmd("ssh-keyscan","-T","8","-t","ed25519",ip,timeout=12)
-    keys=[]
-    for line in scan.splitlines():
-        parts=line.split()
-        if len(parts)==3 and parts[0]==ip and parts[1]=="ssh-ed25519":
-            actual="SHA256:"+base64.b64encode(hashlib.sha256(base64.b64decode(parts[2],validate=True)).digest()).decode().rstrip("=")
-            if actual==req["fingerprint"]: keys.append(line)
-    need(len(set(keys))==1,"Candidate host fingerprint mismatch")
-    known=folder/"known_hosts";known.write_text(keys[0]+"\n")
-    need(KEY.is_file() and not KEY.is_symlink() and KEY.stat().st_uid==0 and KEY.stat().st_mode&0o077==0,"Candidate identity missing")
-    return ["-F","/dev/null","-i",str(KEY),"-o","IdentitiesOnly=yes",
-            "-o","BatchMode=yes","-o","StrictHostKeyChecking=yes",
-            "-o","HostKeyAlgorithms=ssh-ed25519","-o","UserKnownHostsFile="+str(known),
-            "-o","GlobalKnownHostsFile=/dev/null","-o","ConnectTimeout=10",
-            "-o","ServerAliveInterval=10","-o","ServerAliveCountMax=3"]
-
-def operator(req,folder):
-    source=pinned_source()
-    ns={"__name__":"hesab_vpn_dash_operator","__file__":str(OP)}
-    if req["action"]=="replace":
-        # The reviewed V2 uses plain SSH. Bind its three fixed call sites to
-        # this job's independently verified host key and dedicated identity.
-        opts=candidate_options(req,folder)
-        a='ssh=["ssh","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=10","root@"+target]'
-        b='["scp","-o","StrictHostKeyChecking=yes",'
-        need(source.count(a)==1 and source.count(b)==2,"V2 SSH layout changed")
-        source=source.replace(a,'ssh=["ssh",*DASH_SSH_OPTIONS,"root@"+target]').replace(b,'["scp",*DASH_SSH_OPTIONS,')
-        ns["DASH_SSH_OPTIONS"]=opts
-    exec(compile(source,str(OP),"exec"),ns)
-    def confirmed(phrase):
-        need(req.get("confirm")==phrase,"Confirmation mismatch")
-    ns["confirm"]=confirmed
-    return ns
 
 HEALTH_PREFIXES=("Connection: ","VPN port: ","Internet: ","HTTPS response: ","Download speed: ","Health: ")
 
@@ -237,7 +183,7 @@ def execute(req,folder):
     p=Path("/opt/solo-backhaul/fresh/maya1_fresh_helper.py")
     need(p.is_file() and not p.is_symlink() and p.stat().st_uid==0 and not p.stat().st_mode&0o022,"Helper missing")
     raw=p.read_bytes()
-    need(hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()=="e099d7ac2b7b8adfa97a63577111fe99d6540002","Helper hash mismatch")
+    need(hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()=="b750db1918796c171696e3ed8110e1998532cd46","Helper hash mismatch")
     with open("/run/solo-direct-operator-v2.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if action=="health":
@@ -285,7 +231,7 @@ def self_test():
     assert health_metrics("200 5000000 1000000")==8.0
     p=Path("/opt/solo-backhaul/fresh/maya1_fresh_helper.py")
     raw=p.read_bytes()
-    assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()=="e099d7ac2b7b8adfa97a63577111fe99d6540002"
+    assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()=="b750db1918796c171696e3ed8110e1998532cd46"
     compile(raw,str(p),"exec")
     print("AGENT_SELF_TEST=PASS")
 
