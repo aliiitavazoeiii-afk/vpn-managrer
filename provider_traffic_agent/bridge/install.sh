@@ -26,7 +26,7 @@ compose config -q
 for service in app sms-gateway; do
   [[ -n "$(compose ps -q "$service")" ]] || stop "OFFLINE_$service"
 done
-compose exec -T app python -c 'from app import main as m;import sys;exec(sys.stdin.read(),vars(m));assert "pp-balances" in m.TEMPLATES["control_room.html"];print("PANEL_PREFLIGHT_OK")' < "$src/provider_panel.py"
+compose exec -T app python -c 'from app import main as m;import sys;exec(sys.stdin.read(),vars(m));assert "ppProviderBalances" in m.TEMPLATES["control_room.html"] and "pp-balances" not in m.TEMPLATES["control_room.html"];print("PANEL_PREFLIGHT_OK")' < "$src/provider_panel.py"
 compose exec -T sms-gateway python -c 'import server,sys;exec(sys.stdin.read(),vars(server));assert len(server._pp_gateway_rows(0))==3;print("GATEWAY_PREFLIGHT_OK")' < "$src/gateway.py"
 echo PREFLIGHT_OK
 [[ ${1:-} == --apply ]] || exit 0
