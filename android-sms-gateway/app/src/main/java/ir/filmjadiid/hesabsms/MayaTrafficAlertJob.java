@@ -105,7 +105,7 @@ public final class MayaTrafficAlertJob extends JobService {
         if(!Prefs.alertsEnabled(this) || !CHECKING.compareAndSet(false,true))return false;
         Thread work=new Thread(()->{
             try {
-                JSONObject doc=readSnapshot();
+                JSONObject doc=readSnapshot(this);
                 handleSnapshot(doc);
             }catch(Exception ignored){
                 // Network failures and invalid/stale reports never generate an alert.
@@ -123,9 +123,9 @@ public final class MayaTrafficAlertJob extends JobService {
         return true;
     }
 
-    private JSONObject readSnapshot() throws Exception {
-        String base=Prefs.baseUrl(this);
-        String token=Prefs.token(this);
+    static JSONObject readSnapshot(Context context) throws Exception {
+        String base=Prefs.baseUrl(context);
+        String token=Prefs.token(context);
         if(!base.startsWith("https://")||token.length()<24)
             throw new IllegalStateException("missing authenticated HTTPS gateway");
         URL endpoint=new URL(base+"/sms-gateway/v6/maya/provider");

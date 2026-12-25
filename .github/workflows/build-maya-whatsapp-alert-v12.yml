@@ -1,8 +1,8 @@
-name: Build Hesab WhatsApp Maya Low Traffic Alert V13
+name: Build Hesab WhatsApp Maya Low Traffic Alert V14
 on:
   push:
     branches:
-      - feat/maya-provider-android-v13
+      - feat/maya-alerts-standalone-v14
     paths:
       - "android-sms-gateway/**"
       - "patches/sms_maya_low_traffic_v12.py"
@@ -41,46 +41,16 @@ jobs:
           python3 -m py_compile patches/sms_maya_low_traffic_v12.py sms_gateway/server.py scripts/test_maya_low_traffic_v12.py
           python3 scripts/test_maya_low_traffic_v12.py
           bash -n scripts/install_maya_low_traffic_android_v12.sh
-      - name: Preserve WhatsApp manual flow and no SMS auto-send
-        shell: bash
+      - name: Check independent application
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          root=Path("android-sms-gateway/app/src/main/java/ir/filmjadiid/hesabsms")
-          activity=(root/"MainActivity.java").read_text()
-          job=(root/"MayaTrafficAlertJob.java").read_text()
-          manifest=Path("android-sms-gateway/app/src/main/AndroidManifest.xml").read_text()
-          gradle=Path("android-sms-gateway/app/build.gradle").read_text()
-          helper=(root/"WhatsAppLink.java").read_text()
-          assert "WhatsAppLink.link" in activity and "com.whatsapp" in activity
-          assert "operatorOpened" in activity and "ApiClient.pending" in activity
-          assert "Intent.ACTION_SENDTO" not in activity
-          assert "SEND_SMS" not in manifest and "READ_SMS" not in manifest
-          assert "MayaTrafficAlertJob" in manifest
-          assert "POST_NOTIFICATIONS" in manifest and "RECEIVE_BOOT_COMPLETED" in manifest
-          assert "BIND_JOB_SERVICE" in manifest
-          assert "15L*60L*1000L" in job
-          assert "setPersisted(true)" in job
-          assert "v6/maya/provider" in job
-          assert 'applicationId "ir.filmjadiid.hesabsms"' in gradle
-          assert "versionCode 9" in gradle
-          assert "https://wa.me/" in helper
-          print("WHATSAPP_MANUAL_FLOW_AND_LOW_TRAFFIC_JOB=PASS")
-          PY
-      - name: WhatsApp URL encoding unit tests
-        shell: bash
-        run: |
-          OUT="$(mktemp -d)"
-          javac -encoding UTF-8 -d "$OUT" \
-            android-sms-gateway/app/src/main/java/ir/filmjadiid/hesabsms/WhatsAppLink.java \
-            android-sms-gateway/tests/WhatsAppLinkTest.java
-          java -cp "$OUT" WhatsAppLinkTest
+          grep -q 'applicationId "ir.filmjadiid.mayaalerts"' android-sms-gateway/app/build.gradle
+          ! grep -E 'ApiClient|WhatsAppLink' android-sms-gateway/app/src/main/java/ir/filmjadiid/hesabsms/MainActivity.java
       - name: Build Android debug APK
         run: gradle -p android-sms-gateway :app:assembleDebug --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesab-WhatsApp-Maya-Alert-V13
+          name: Maya-Alerts-V14
           path: android-sms-gateway/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

@@ -11,10 +11,10 @@ android {
     }
 
     defaultConfig {
-        applicationId "ir.filmjadiid.hesabsms"
+        applicationId "ir.filmjadiid.mayaalerts"
         minSdk 26
         targetSdk 34
-        versionCode 9
+        versionCode 10
         versionName "4.3.0-provider"
     }
 
