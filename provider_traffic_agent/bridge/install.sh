@@ -18,6 +18,10 @@ grep -q '/srv/maya-live/phase1:ro' docker-compose.sms.yml || stop GATEWAY_MOUNT
 grep -q '/srv/maya-live:ro' docker-compose.sms.yml || stop PANEL_MOUNT
 if grep -q HESAB_PROVIDER_PANEL_2 "$ui" || grep -q HESAB_PROVIDER_GATEWAY_2 "$gw"; then stop ALREADY_PATCHED; fi
 [[ ! -e "$drop/export.conf" && ! -e "$agent/export.py" && ! -e "$base" && ! -L "$base" ]] || stop EXISTING_EXPORT
+[[ -x /usr/sbin/runuser && -x /usr/bin/head ]] || stop READER_MISSING
+for dir in "$agent" /opt/vpn-control-center /opt/vpn-control-center/maya_extra_sync /opt/vpn-control-center/maya_extra_sync/phase1; do
+  [[ "$(realpath "$dir")" == "$dir" && "$(stat -c %u "$dir")" == 0 && -z "$(find "$dir" -maxdepth 0 -perm /022 -print)" ]] || stop "CHECK_PATH_$dir"
+done
 compose config -q
 for service in app sms-gateway; do
   [[ -n "$(compose ps -q "$service")" ]] || stop "OFFLINE_$service"
@@ -50,11 +54,12 @@ rollback(){
 }
 trap rollback EXIT
 install -d -m 0755 "$drop"
-install -d -m 0755 -o hesab-provider "$base"
+install -d -m 0755 -o root -g root "$base"
 install -m 0644 "$src/export.py" "$agent/export.py"
-printf '[Service]\nExecStartPost=/usr/bin/python3 %s/export.py\n' "$agent" > "$drop/export.conf"
+printf '[Service]\nExecStartPost=+/usr/bin/python3 -I %s/export.py\n' "$agent" > "$drop/export.conf"
 systemctl daemon-reload
-runuser -u hesab-provider -- /usr/bin/python3 "$agent/export.py"
+/usr/bin/python3 -I "$agent/export.py"
+echo EXPORT_OK
 printf '\n\n' >> "$gw"
 cat "$src/gateway.py" >> "$gw"
 compose build sms-gateway
