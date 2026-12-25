@@ -198,6 +198,53 @@ def date_in_frame(frame):
     except Exception:
         return None
 
+def bandwidth_values(text):
+    # Require the value directly after the heading. Never select a generic GB pair.
+    text = re.sub(r"[\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]", "", normalized(text))
+    text = re.sub(r"\s+", " ", text.replace("⁄", "/").replace("∕", "/"))
+    for label in re.finditer(r"\bband\s*width(?: usage)?\b", text, re.I):
+        part = text[label.end():label.end()+140]
+        start = re.match(r"[\s:：-]*(?:\d+(?:\.\d+)?\s*%\s*)?", part)
+        match = RATIO.match(part, start.end())
+        if match:
+            pair = ratio(match.group())
+            if pair:
+                yield pair
+
+def mizban_extract(page):
+    deadline = time.monotonic() + 55
+    previous = None
+    flags = set()
+    while time.monotonic() < deadline:
+        pairs = {}
+        frames = page.frames
+        if len(frames)>1:
+            flags.add("FRAMES")
+        for frame in frames:
+            try:
+                body = frame.locator("body")
+                if not body.is_visible():
+                    continue
+                text = body.inner_text(timeout=1500)
+                if re.search(r"\bband\s*width\b",text,re.I):
+                    flags.add("LABEL")
+                if RATIO.search(normalized(text)):
+                    flags.add("GB_PAIR")
+                if re.search(r"Disk Usage|Overview",text,re.I):
+                    flags.add("OVERVIEW")
+                for pair in bandwidth_values(text):
+                    pairs[pair["used_gb"],pair["total_gb"]] = pair
+            except Exception:
+                flags.add("FRAME_ERROR")
+        if len(pairs)>1:
+            raise AgentError("AMBIGUOUS_TRAFFIC_VALUES")
+        current = next(iter(pairs.values()),None)
+        if current and current == previous:
+            return current, next((d for f in frames if (d := date_in_frame(f))), None)
+        previous = current
+        page.wait_for_timeout(1200)
+    raise AgentError("TRAFFIC_CARD_NOT_FOUND_" + ("_".join(sorted(flags)) or "NO_MARKERS"))
+
 def extract(page):
     """Only read the nearest visible container around the exact traffic label.
     Refuse ambiguous or missing pairs, never guess from disk usage or percentages."""
@@ -252,7 +299,9 @@ def observe(context, url, provider, credentials, session):
         if not same_service(page.url, url, provider):
             raise AgentError("SERVICE_PAGE_UNCONFIRMED")
         save(session,context.storage_state())
-        values, updated = extract(page)
+        values, updated = mizban_extract(page) if provider == "mizban" else extract(page)
+        if not same_service(page.url, url, provider):
+            raise AgentError("SERVICE_PAGE_UNCONFIRMED")
         now = int(time.time())
         return {**values, "fetched_at": now, "source_date": updated,
                 "freshness": freshness(updated, now)}
@@ -322,7 +371,7 @@ def browser_probe():
         finally:
             browser.close()
 
-def poll(force=False):
+def poll(force=False, only=None):
     cfg = read(ROOT/"config.json")
     if not isinstance(cfg, dict):
         raise AgentError("RUN_SETUP_FIRST")
@@ -331,7 +380,7 @@ def poll(force=False):
             raise AgentError("INVALID_CONFIG_URL")
     state = read(ROOT/"state.json", {})
     now = int(time.time())
-    due = [sid for sid in IDS if force or state.get(sid, {}).get("next_due_at",0) <= now]
+    due = [only] if only else [sid for sid in IDS if force or state.get(sid, {}).get("next_due_at",0) <= now]
     if due:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
@@ -378,7 +427,7 @@ def main():
     setup = commands.add_parser("setup")
     for name in ("maya1","maya3","maya4"):
         setup.add_argument("--"+name, required=True)
-    commands.add_parser("check")
+    commands.add_parser("check").add_argument("--only", choices=tuple(IDS))
     commands.add_parser("poll")
     commands.add_parser("status")
     commands.add_parser("browser-probe")
@@ -397,7 +446,9 @@ def main():
         if args.command=="status":
             doc=safe_snapshot(read(ROOT/"state.json",{}),int(time.time()))
         else:
-            doc=poll(force=args.command=="check")
+            doc=poll(force=args.command=="check", only=getattr(args,"only",None))
+            if getattr(args,"only",None):
+                doc["servers"]={args.only:doc["servers"][args.only]}
         if args.command != "poll":
             print(json.dumps(doc,ensure_ascii=False,indent=2))
         return 1 if args.command=="check" and any(r["state"]!="observed" for r in doc["servers"].values()) else 0
