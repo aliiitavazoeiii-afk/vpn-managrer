@@ -6,7 +6,7 @@ cd /opt/vpn-control-center
 compose(){ docker compose -f docker-compose.yml -f docker-compose.sms.yml "$@"; }
 ui=patches/maya1_control.py
 gw=sms_gateway/server.py
-base=maya_extra_sync/phase1/provider-v2
+base=/var/lib/hesab-provider-export-v3
 drop=/etc/systemd/system/hesab-provider-traffic.service.d
 agent=/opt/hesab-provider-traffic-agent
 stop(){ echo "STOP=$1"; exit 1; }
@@ -19,7 +19,7 @@ grep -q '/srv/maya-live:ro' docker-compose.sms.yml || stop PANEL_MOUNT
 if grep -q HESAB_PROVIDER_PANEL_2 "$ui" || grep -q HESAB_PROVIDER_GATEWAY_2 "$gw"; then stop ALREADY_PATCHED; fi
 [[ ! -e "$drop/export.conf" && ! -e "$agent/export.py" && ! -e "$base" && ! -L "$base" ]] || stop EXISTING_EXPORT
 [[ -x /usr/sbin/runuser && -x /usr/bin/head ]] || stop READER_MISSING
-for dir in "$agent" /opt/vpn-control-center /opt/vpn-control-center/maya_extra_sync /opt/vpn-control-center/maya_extra_sync/phase1; do
+for dir in "$agent" /var/lib; do
   [[ "$(realpath "$dir")" == "$dir" && "$(stat -c %u "$dir")" == 0 && -z "$(find "$dir" -maxdepth 0 -perm /022 -print)" ]] || stop "CHECK_PATH_$dir"
 done
 compose config -q
@@ -32,7 +32,7 @@ echo PREFLIGHT_OK
 [[ ${1:-} == --apply ]] || exit 0
 backup=$(mktemp -d /root/provider-v2.XXXXXXXX)
 echo "BACKUP=$backup"
-cp -a "$ui" "$gw" "$backup/"
+cp -a "$ui" "$gw" docker-compose.sms.yml "$backup/"
 old=$(docker inspect -f '{{.Image}}' "$(compose ps -q sms-gateway)")
 tag=$(docker inspect -f '{{.Config.Image}}' "$(compose ps -q sms-gateway)")
 [[ "$tag" != sha256:* && "$tag" != *@* ]] || stop IMAGE_REFERENCE
@@ -42,6 +42,7 @@ rollback(){
   rc=$?
   trap - EXIT
   set +e
+  cp -a "$backup/docker-compose.sms.yml" docker-compose.sms.yml
   cp -a "$backup/server.py" "$gw"
   cp -a "$backup/maya1_control.py" "$ui"
   docker tag "$old" "$tag"
@@ -54,12 +55,14 @@ rollback(){
 }
 trap rollback EXIT
 install -d -m 0755 "$drop"
-install -d -m 0755 -o root -g root "$base"
+install -d -m 0755 -o hesab-provider "$base"
 install -m 0644 "$src/export.py" "$agent/export.py"
-printf '[Service]\nExecStartPost=+/usr/bin/python3 -I %s/export.py\n' "$agent" > "$drop/export.conf"
+printf '[Service]\nExecStartPost=/usr/bin/python3 -I %s/export.py\n' "$agent" > "$drop/export.conf"
 systemctl daemon-reload
-/usr/bin/python3 -I "$agent/export.py"
+runuser -u hesab-provider -- /usr/bin/python3 -I "$agent/export.py"
 echo EXPORT_OK
+python3 -I "$src/mount.py"
+compose config -q
 printf '\n\n' >> "$gw"
 cat "$src/gateway.py" >> "$gw"
 compose build sms-gateway
@@ -68,8 +71,8 @@ cat "$src/provider_panel.py" >> "$ui"
 recreate=1
 compose up -d --no-deps --no-build --force-recreate app sms-gateway
 for attempt in {1..30}; do
-  if compose exec -T app python -c 'import urllib.request;urllib.request.urlopen("http://localhost:8000/health",timeout=3);from app import main as m;assert hasattr(m,"_pp_balances");assert m._th11_Path("/srv/maya-live/phase1/provider-v2/balances.json").is_file()' >/dev/null 2>&1 &&
-     compose exec -T sms-gateway python -c 'import urllib.request,urllib.error,server;assert (server._MA12_ROOT/"provider-v2/balances.json").is_file()
+  if compose exec -T app python -c 'import urllib.request;urllib.request.urlopen("http://localhost:8000/health",timeout=3);from app import main as m;assert hasattr(m,"_pp_balances");assert m._th11_Path("/srv/provider-v2/balances.json").is_file()' >/dev/null 2>&1 &&
+     compose exec -T sms-gateway python -c 'import urllib.request,urllib.error,server;assert (server._ma12_Path("/srv/provider-v2/balances.json")).is_file()
 try: urllib.request.urlopen("http://localhost:8090/v6/maya/provider",timeout=3)
 except urllib.error.HTTPError as e: assert e.code in (401,403)
 else: raise RuntimeError("missing auth")' >/dev/null 2>&1; then

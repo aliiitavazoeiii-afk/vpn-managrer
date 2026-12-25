@@ -2,7 +2,7 @@
 import json, os, subprocess, tempfile, math
 from pathlib import Path
 
-root = Path('/opt/vpn-control-center/maya_extra_sync/phase1/provider-v2')
+root = Path('/var/lib/hesab-provider-export-v3')
 source = Path('/var/lib/hesab-provider-traffic-agent/state/snapshot.json')
 
 def reduced(data):
@@ -33,8 +33,6 @@ def publish(dest, data):
         Path(tmp).unlink(missing_ok=True)
 
 if __name__=='__main__':
-    result=subprocess.run(['/usr/sbin/runuser','-u','hesab-provider','--','/usr/bin/head','-c','12001',str(source)],
-                          cwd='/',stdout=subprocess.PIPE,check=True,timeout=10)
-    if len(result.stdout)>12000:
-        raise ValueError('snapshot too large')
-    publish(root,json.loads(result.stdout))
+    if source.is_symlink() or not source.is_file() or source.stat().st_size > 12000:
+        raise ValueError('invalid snapshot')
+    publish(root,json.loads(source.read_bytes()))

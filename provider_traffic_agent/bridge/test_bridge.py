@@ -8,7 +8,7 @@ with tempfile.TemporaryDirectory() as tmp:
     dest.mkdir()
     path=dest/'balances.json'
     names=['maya1','maya-s3','maya4']
-    scope=dict(_MA12_ROOT=root,_ma12_json=json,_MA12_NAMES=names,_ma12_nonnegative=lambda x:float(x),_th11_Path=lambda x:path,_th11_json=json,_TH11_NAMES=names,_pp_math=math)
+    scope=dict(_ma12_Path=lambda x:path,_MA12_ROOT=root,_ma12_json=json,_MA12_NAMES=names,_ma12_nonnegative=lambda x:float(x),_th11_Path=lambda x:path,_th11_json=json,_TH11_NAMES=names,_pp_math=math)
     exec(Path('gateway.py').read_text().split('@app.get')[0],scope)
     exec(Path('provider_panel.py').read_text().split('def _pp_balances')[0],scope)
     for n,age,valid in [(0,2,True),(9,481,False),(30,800,True),(120,1981,False),(100,-1,False),(None,0,False)]:

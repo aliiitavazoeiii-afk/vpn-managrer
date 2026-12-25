@@ -2,7 +2,7 @@
 def _pp_gateway_rows(now):
     rows = {}
     try:
-        path = _MA12_ROOT / 'provider-v2' / 'balances.json'
+        path = _ma12_Path('/srv/provider-v2/balances.json')
         if not path.is_symlink() and path.is_file() and path.stat().st_size < 12000:
             rows = _ma12_json.loads(path.read_text())['servers']
     except Exception:

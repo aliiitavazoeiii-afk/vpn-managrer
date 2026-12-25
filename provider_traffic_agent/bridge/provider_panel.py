@@ -2,7 +2,7 @@
 import math as _pp_math
 
 def _pp_read(now):
-    p = _th11_Path('/srv/maya-live/phase1/provider-v2/balances.json')
+    p = _th11_Path('/srv/provider-v2/balances.json')
     out = {}
     try:
         if p.is_symlink() or not p.is_file() or p.stat().st_size > 12000:
