@@ -1,0 +1,11 @@
+[Unit]
+Description=Check whether provider traffic observations are due
+
+[Timer]
+OnBootSec=60s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=hesab-provider-traffic.service
+
+[Install]
+WantedBy=timers.target

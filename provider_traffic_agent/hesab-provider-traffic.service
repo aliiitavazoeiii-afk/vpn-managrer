@@ -1,0 +1,13 @@
+[Unit]
+Description=Read-only Maya provider traffic collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=hesab-provider
+Environment=HOME=/var/lib/hesab-provider-traffic-agent
+Environment=HESAB_PROVIDER_AGENT_DIR=/var/lib/hesab-provider-traffic-agent/state
+ExecStart=/opt/hesab-provider-traffic-agent/venv/bin/python /opt/hesab-provider-traffic-agent/agent.py poll
+TimeoutStartSec=300
+UMask=0077
