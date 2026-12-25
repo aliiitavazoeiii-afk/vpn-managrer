@@ -26,43 +26,66 @@ def _pp_balances(request: _th11_Request):
         return _th11_JSON({},status_code=403)
     return _th11_JSON(_pp_read(int(_th11_time.time())),headers={'Cache-Control':'private,no-store'})
 
-_pp_html = r"""
-<section dir="rtl" style="padding:14px;margin:12px 0;background:#192339;color:#edf3ff;border-radius:16px">
-<strong>مانده به گزارش دیتاسنتر</strong>
-<div id="pp-balances" style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px">در حال دریافت…</div>
-<small>ساعت‌ها زمان خواندن پنل به وقت تهران هستند. آمار کارت شبکه جداست.</small>
-</section>
-<script>
-(()=>{
-const root=document.getElementById('pp-balances');
-async function read(){
+# Keep the existing V10/V11 cards and their render lifecycle. Never substitute
+# NIC estimates for missing provider readings.
+_pp_js = r'''
+const ppProviderBalances=Object.create(null);
+let ppProviderBusy=false;
+async function ppRefreshProvider(){
+ if(ppProviderBusy)return;
+ ppProviderBusy=true;
  let data={};
  try{
- const res=await fetch('/control-room/provider-v2/balances',{cache:'no-store',headers:{'X-Control-CSRF':'{{ ctrl_csrf }}'},signal:AbortSignal.timeout(12000)});
- if(res.ok)data=await res.json();
- }catch{}
- root.replaceChildren();
- for(const [id,name] of [['maya1','مایا ۱'],['maya-s3','مایا ۳'],['maya4','مایا ۴']]){
- const el=document.createElement('div'),row=data[id];
- el.style.cssText='flex:1;min-width:155px;background:#26344f;border-radius:12px;padding:12px';
- el.textContent=name+' · ';
- const value=document.createElement('strong');
- value.style.color=!row?'#cbd5e1':row[0]<10?'#ffa39f':row[0]<30?'#ffd580':'#79ede2';
- value.textContent=row?row[0].toLocaleString('fa-IR',{maximumFractionDigits:3})+' گیگ':'دادهٔ تازه نداریم';
- el.append(value);
- if(row){const t=document.createElement('div');t.style.fontSize='12px';t.textContent='خوانده‌شده در '+new Date(row[1]*1000).toLocaleTimeString('fa-IR',{timeZone:'Asia/Tehran'});el.append(t)}
- root.append(el);
+  const res=await fetch("/control-room/provider-v2/balances",{
+    credentials:"same-origin",cache:"no-store",
+    headers:{"X-Control-CSRF":t10CSRF},signal:AbortSignal.timeout(12000)});
+  if(res.ok)data=await res.json();
+ }catch(e){}
+ for(const id of ["maya1","maya-s3","maya4"]){
+  const row=data?.[id];
+  const value=Array.isArray(row)?row[0]:null;
+  ppProviderBalances[id]=typeof value==="number"&&Number.isFinite(value)&&value>=0?value:null;
  }
+ ppProviderBusy=false;
+ renderCards();
 }
-read();setInterval(read,60000);
-})();
-</script>
-"""
+'''
+
+def _pp_apply(template):
+    changes = (
+        ('const t9State={};', 'const t9State={};'+_pp_js),
+        ('''const quotaUsable=quota.state==="ok"&&
+      ["verified","estimated"].includes(quota.traffic_state)&&
+      Number.isFinite(Number(quota.remaining_gb));
+   const estimateOK=estimate.state==="provisional"&&
+      typeof estimate.estimated_remaining_gb==="number"&&
+      Number.isFinite(estimate.estimated_remaining_gb);
+   const remaining=quotaUsable?Number(quota.remaining_gb):
+      estimateOK?Number(estimate.estimated_remaining_gb):null;''',
+         'const remaining=ppProviderBalances[id]??null;'),
+        ('strong.title=estimateOK&&!quotaUsable?"مانده تخمینی از RX؛ هنوز تأییدشده دیتاسنتر نیست":"مانده ترافیک";',
+         ''),
+        ('if(low)create("div","کمتر از ۱۰ گیگ · تخمینی",btn,"t10-low");',
+         ''),
+        ('setInterval(t9Refresh,60000);',
+         'setInterval(t9Refresh,60000);\nppRefreshProvider();\nsetInterval(ppRefreshProvider,60000);'),
+    )
+    if ('pp-balances' in template or 'ppProviderBalances' in template or
+        't10-compact-css' not in template or 'th11-traffic-link' not in template or
+        template.count('create("small","گیگ مانده",ringCore);') != 1 or
+        template.count('const low=remaining!==null&&remaining<=10;') != 1):
+        raise RuntimeError('Unsupported Control Room ring template')
+    for before, after in changes:
+        if template.count(before) != 1:
+            raise RuntimeError('Provider ring anchor changed: '+before[:65])
+        template=template.replace(before,after,1)
+    _th11_Jinja().parse(template)
+    return template
+
 _pp_base=TEMPLATES['control_room.html']
-if _pp_base.count('{% block content %}') != 1 or 'ctrl_csrf' not in _pp_base or not callable(_th11_json_auth):
-    raise RuntimeError('Unsupported Control Room template')
-_pp_text=_pp_base.replace('{% block content %}','{% block content %}'+_pp_html,1)
-_th11_Jinja().parse(_pp_text)
+if not callable(_th11_json_auth):
+    raise RuntimeError('Unsupported Control Room authentication')
+_pp_text=_pp_apply(_pp_base)
 TEMPLATES['control_room.html']=_pp_text
 if hasattr(env.loader,'mapping'):
     env.loader.mapping.update(TEMPLATES)
