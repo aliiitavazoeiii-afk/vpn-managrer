@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
  ScrollView sv=new ScrollView(this);sv.setBackgroundColor(0xff121b2d);
  box=new LinearLayout(this);box.setOrientation(1);box.setLayoutDirection(1);box.setPadding(dp(22),dp(26),dp(22),dp(30));sv.addView(box);setContentView(sv);
  line("ترافیک مایا",26);
- line("ماندهٔ دیتاسنتر  •  هشدار زیر ۳۰ و ۱۰ گیگ و قطع پایش",15);
+ line("ماندهٔ دیتاسنتر  •  فقط یک هشدار برای هر سرور زیر ۵۰ گیگ",15);
  status=line(Prefs.alertsEnabled(this)?"اعلان‌ها فعال‌اند":"اعلان‌ها خاموش‌اند",18);
  line("توکن درگاه حساب را فقط برای اتصال به "+Prefs.baseUrl(this)+" وارد کنید.",14);
  token=new EditText(this);token.setInputType(129);token.setSaveEnabled(false);token.setHint(Prefs.token(this).isEmpty()?"توکن درگاه":"توکن ذخیره شده");token.setTextColor(-1);token.setHintTextColor(0xffa4bccd);box.addView(token);

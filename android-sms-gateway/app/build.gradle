@@ -14,8 +14,8 @@ android {
         applicationId "ir.filmjadiid.mayaalerts"
         minSdk 26
         targetSdk 34
-        versionCode 10
-        versionName "4.3.0-provider"
+        versionCode 11
+        versionName "4.4.0-quota50"
     }
 
     buildTypes {

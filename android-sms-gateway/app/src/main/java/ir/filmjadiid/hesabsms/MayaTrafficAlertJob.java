@@ -93,7 +93,7 @@ public final class MayaTrafficAlertJob extends JobService {
         Notification note=new Notification.Builder(context,CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("آزمایش اعلان حساب VPN")
-                .setContentText("این یک اعلان آزمایشی است؛ هیچ سروری زیر ۱۰ گیگ گزارش نشده.")
+                .setContentText("این یک اعلان آزمایشی است.")
                 .setContentIntent(pending)
                 .setAutoCancel(true)
                 .build();
@@ -164,8 +164,7 @@ public final class MayaTrafficAlertJob extends JobService {
 
     private void handleSnapshot(JSONObject doc){
         if(!Prefs.alertsEnabled(this) || !doc.optBoolean("ok",false) ||
-                !"provider_v2".equals(doc.optString("source")) ||
-                doc.optDouble("threshold_gb",0)!=10.0)
+                !"provider_v2".equals(doc.optString("source")))
             return;
         long now=System.currentTimeMillis()/1000L;
         long when=doc.optLong("generated_at",0);
@@ -178,7 +177,7 @@ public final class MayaTrafficAlertJob extends JobService {
         if(allowed && Build.VERSION.SDK_INT>=26){
             NotificationChannel channel=new NotificationChannel(CHANNEL,
                     "هشدار کاهش ترافیک مایا", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("مانده دیتاسنتر و اختلال در پایش");
+            channel.setDescription("مانده کمتر از ۵۰ گیگابایت");
             manager.createNotificationChannel(channel);
         }
 
@@ -187,26 +186,21 @@ public final class MayaTrafficAlertJob extends JobService {
             JSONObject item=servers.optJSONObject(id);
             if(item==null) continue;
             double remaining=item.optDouble("remaining_gb",Double.NaN);
-            boolean missing=!"observed".equals(item.optString("state")) ||
-                    !Double.isFinite(remaining) || remaining<0;
-            int level=missing?3:remaining<10?2:remaining<30?1:0;
-            String key="level13_"+id;
-            int old=flags.getInt(key,-1);
+            String key="under50_"+id;
+            int level=Quota50.next("observed".equals(item.optString("state")),remaining,flags.getInt(key,0));
+            if(level<0) continue;
             if(level==0){
                 flags.edit().putInt(key,0).apply();
                 manager.cancel(61210+index);
                 continue;
             }
-            if(level==old) continue;
             java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyyMMdd",Locale.US);
             fmt.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Tehran"));
             String day=fmt.format(new java.util.Date());
             int count=day.equals(flags.getString("day13",""))?flags.getInt("count13",0):0;
             if(count<6 && allowed && Prefs.alertsEnabled(this)){
-                String title=(missing?"اختلال پایش ":level==2?"هشدار فوری ":"هشدار ترافیک ")+NAMES[index];
-                String body=missing?"اطلاعات تازه از پنل سرویس‌دهنده در دسترس نیست.":
-                        "مانده طبق پنل: "+String.format(new Locale("fa","IR"),"%.2f",remaining)
-                        +(level==2?" گیگ؛ زیر ۱۰ گیگ":" گیگ؛ زیر ۳۰ گیگ");
+                String title="هشدار ترافیک "+NAMES[index];
+                String body="مانده طبق پنل: "+String.format(new Locale("fa","IR"),"%.3f",remaining)+" گیگ؛ زیر ۵۰ گیگ";
                 Intent open=new Intent(this,MainActivity.class);
                 open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 PendingIntent pending=PendingIntent.getActivity(this,61210+index,open,

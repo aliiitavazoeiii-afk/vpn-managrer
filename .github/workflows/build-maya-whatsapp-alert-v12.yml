@@ -1,4 +1,4 @@
-name: Build Hesab WhatsApp Maya Low Traffic Alert V14
+name: Build Hesab WhatsApp Maya Low Traffic Alert V15
 on:
   push:
     branches:
@@ -45,12 +45,31 @@ jobs:
         run: |
           grep -q 'applicationId "ir.filmjadiid.mayaalerts"' android-sms-gateway/app/build.gradle
           ! grep -E 'ApiClient|WhatsAppLink' android-sms-gateway/app/src/main/java/ir/filmjadiid/hesabsms/MainActivity.java
+      - name: Verify 50 GB boundary, rearming and missing samples
+        run: |
+          cat > /tmp/Check.java <<'JAVA'
+          package ir.filmjadiid.hesabsms;
+          class Check {
+            public static void main(String[] args){
+              int state=0,i=0;
+              int[] expected={0,0,1,-1,-1,-1,-1,-1,0,1};
+              for(double x:new double[]{51,50,49.999,30,9,0,Double.NaN,-1,50,48}){
+                int v=Quota50.next(true,x,state);
+                if(v!=expected[i++])throw new AssertionError();
+                if(v>=0)state=v;
+              }
+              if(Quota50.next(false,88,1)!=-1 || Quota50.next(true,2,0)!=1)throw new AssertionError();
+            }
+          }
+          JAVA
+          javac -d /tmp android-sms-gateway/app/src/main/java/ir/filmjadiid/hesabsms/Quota50.java /tmp/Check.java
+          java -cp /tmp ir.filmjadiid.hesabsms.Check
       - name: Build Android debug APK
         run: gradle -p android-sms-gateway :app:assembleDebug --stacktrace
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Maya-Alerts-V14
+          name: Maya-Alerts-V15
           path: android-sms-gateway/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
