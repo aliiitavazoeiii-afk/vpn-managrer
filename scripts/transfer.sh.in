@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+cd /opt/vpn-control-center
+exec 9>/run/lock/repair-@@I@@.lock
+flock -n 9
+dc(){ docker compose -f docker-compose.yml -f docker-compose.sms.yml "$@"; }
+sql(){ dc exec -T db sh -lc 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
+A=patches/billing_cycle_live.py
+P=customer_portal/billing_cycle_live.py
+C=docker-compose.sms.yml
+B=$(mktemp -d /root/repair@@I@@.XXXXXXXX)
+echo "Backup: $B"
+cp -a --parents "$A" "$P" "$C" customer_portal/billing_policy.py "$B"
+dc exec -T app cat /sms-patch/billing_cycle_live.py | cmp - "$A"
+dc exec -T customer-portal cat /srv/billing_cycle_live.py | cmp - "$P"
+for spec in app:/sms-patch customer-portal:/srv; do
+  dc exec -T "${spec%:*}" cat "${spec#*:}/billing_policy.py" | cmp - customer_portal/billing_policy.py
+done
+python3 -I - "$B" <<'PY'
+from pathlib import Path
+import sys,datetime,ast,re
+b=Path(sys.argv[1])
+policy={}
+exec(Path("customer_portal/billing_policy.py").read_text(),policy)
+d=datetime.date
+start=d(2026,12,22)
+end=d(2027,1,21)
+def first(x): return start if x<end else end
+def nxt(x): return end if x<end else d(2027,2,20)
+from types import SimpleNamespace as NS
+for admin,file,fn in [(True,"patches/billing_cycle_live.py","_b_plan"),(False,"customer_portal/billing_cycle_live.py","_b_portal_invoice")]:
+    s=Path(file).read_text()
+    nodes=[x for x in ast.parse(s).body if isinstance(x,ast.FunctionDef) and x.name==fn]
+    assert len(nodes)==1 and "REPAIR_@@I@@" not in s
+    n=nodes[0]
+    assert len(n.body)==1 and isinstance(n.body[0],ast.Return)
+    old=ast.get_source_segment(s,n)
+    sid="s.id" if admin else 'item["id"]'
+    exp="s.expiry_date" if admin else 'item.get("expiry_date")'
+    new=old.replace("    return ","    invoice = ",1)+f'''
+    # REPAIR_@@I@@: transfer only the prior balance for this unrenewed period.
+    if (invoice["due"] and invoice["amount"] > 0
+            and {sid} == @@E@@ and str({exp}) == "2026-12-22"):
+        invoice["amount"] += @@K@@
+    return invoice'''
+    assert s.count(old)==1
+    s=s.replace(old,new)
+    compile(s,file,"exec")
+    g=dict(_b_invoice_module=NS(**policy),_b_calc=policy["calculate_invoice"],_b_portal_start=first,_b_month_start=first,_b_next_start=nxt,_b_portal_next=nxt)
+    exec(new,g)
+    if not admin:
+        tree=ast.parse(s)
+        for f in tree.body:
+            if isinstance(f,ast.FunctionDef) and f.name in ("active_subscriptions","_allocation_plan"):
+                exec(ast.get_source_segment(s,f),g)
+    for k,e,t,want in [(@@E@@,start,start,@@L@@),(@@F@@,start,start,@@J@@),(366,start,start,@@J@@),(@@E@@,end,start,0),(@@E@@,end,end,@@J@@),(@@E@@,start,end,@@M@@)]:
+        row=dict(id=k,expiry_date=e,is_free=False,monthly_fee=@@J@@,monthly_fee_toman=@@J@@)
+        assert g[fn](NS(**row) if admin else row,t)["amount"]==want
+        if not admin:
+            g.update(_b_tehran_today=lambda:t,_b_old_active_subscriptions=lambda *_:[row],jalali_text=str,_periods_due_from=lambda *_:1)
+            items=g["active_subscriptions"](None,None)
+            assert items[0]["portal_payable_amount"]==want
+            plan=g["_allocation_plan"](None,items)
+            assert sum(a["amount_toman"] for a in plan)==want
+    (b/(file.split('/')[0]+".new")).write_text(s)
+c=Path("docker-compose.sms.yml").read_text()
+if "/srv/billing_cycle_live.py" not in c:
+    m=re.search(r"(?m)^  customer-portal:[ \t]*$\n(?:^    .*\n|^\n)*?^    volumes:[ \t]*$\n",c)
+    assert m,"Check portal mounts"
+    c=c[:m.end()]+"      - ./customer_portal/billing_cycle_live.py:/srv/billing_cycle_live.py:ro\n"+c[m.end():]
+(b/"compose.new").write_text(c)
+print("INVOICE_TESTS_OK")
+PY
+docker compose -f docker-compose.yml -f "$B/compose.new" config --quiet
+cat > "$B/check.sql" <<'SQL'
+BEGIN;
+SET LOCAL lock_timeout='5s';
+LOCK TABLE subscriptions,payments,audit_events,ayria_payment_requests,ayria_payment_allocations IN SHARE ROW EXCLUSIVE MODE;
+DO $$
+BEGIN
+ IF (now() AT TIME ZONE 'Asia/Tehran')::date NOT BETWEEN DATE '2026-12-25' AND DATE '2027-01-20'
+ OR (SELECT count(*) FROM subscriptions WHERE expiry_date='2026-12-22' AND monthly_fee_toman=@@J@@ AND NOT is_free AND payment_status='unpaid' AND debt_toman=@@J@@ AND
+ ((id=@@E@@ AND right(phone,4)='@@C@@' AND display_name='@@A@@') OR (id=@@F@@ AND right(phone,4)='@@D@@' AND display_name='@@B@@')))<>2
+ OR (SELECT count(*) FROM subscriptions WHERE phone IN (SELECT phone FROM subscriptions WHERE id IN (@@E@@,@@F@@)))<>2
+ OR (SELECT count(*) FROM payments WHERE periods=1 AND note='پرداخت و تمدید' AND paid_at::date='2026-12-25' AND
+ ((id=@@G@@ AND subscription_id=@@F@@ AND amount_toman=@@J@@ AND previous_expiry='2026-11-26' AND new_expiry='2026-12-26')
+ OR (id=@@H@@ AND subscription_id=@@E@@ AND amount_toman=@@L@@ AND previous_expiry='2026-12-22' AND new_expiry='2027-01-21')))<>2
+ OR EXISTS(SELECT FROM payments WHERE subscription_id IN (@@E@@,@@F@@) AND id NOT IN (@@G@@,@@H@@) AND paid_at>='2026-12-22')
+ OR EXISTS(SELECT FROM ayria_payment_allocations a JOIN ayria_payment_requests r ON r.id=a.request_id
+ WHERE a.subscription_id IN (@@E@@,@@F@@) AND (r.id>=@@I@@ OR a.new_expiry>'2026-12-22') AND
+ (r.paid_at IS NOT NULL OR a.applied_at IS NOT NULL OR coalesce(r.status,'') NOT IN ('canceled','failed')))
+ OR (SELECT count(*) FROM ayria_payment_allocations a JOIN ayria_payment_requests r ON r.id=a.request_id
+ WHERE r.id=@@I@@ AND r.status='canceled' AND r.sync_status='canceled' AND ((a.subscription_id=@@E@@ AND a.amount_toman=@@J@@) OR (a.subscription_id=@@F@@ AND a.amount_toman=@@L@@)))<>2
+ OR (SELECT kind FROM audit_events WHERE message LIKE 'sid=@@F@@;%' AND kind IN ('followup_clear','followup_cut','followup_waiting') ORDER BY id DESC LIMIT 1) IS DISTINCT FROM 'followup_cut'
+ OR (SELECT kind FROM audit_events WHERE message LIKE 'sid=@@E@@;%' AND kind IN ('followup_clear','followup_cut','followup_waiting') ORDER BY id DESC LIMIT 1) IS DISTINCT FROM 'followup_waiting'
+ THEN RAISE EXCEPTION 'STATE_CHANGED: no correction made'; END IF;
+END $$;
+SQL
+(cat "$B/check.sql"; echo 'ROLLBACK;') | sql
+if [[ ${1:-} != --apply ]]; then echo CHECK_ONLY_OK; exit; fi
+dc exec -T db sh -lc 'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t public.payments -t public.subscriptions -t public.audit_events' > "$B/before.dump"
+dc exec -T db pg_restore -l < "$B/before.dump" >/dev/null
+restore(){
+  cat "$B/$A" > "$A"; cat "$B/$P" > "$P"; cat "$B/$C" > "$C"
+  dc up -d --no-deps --no-build --pull never --force-recreate app customer-portal
+}
+trap 'restore' EXIT
+dc stop customer-portal app
+cat "$B/patches.new" > "$A"
+cat "$B/customer_portal.new" > "$P"
+cat "$B/compose.new" > "$C"
+cat >> "$B/check.sql" <<'SQL'
+CREATE TABLE public.correction_@@I@@_void_payments AS
+ SELECT p.*,now() AS voided_at,'Manual renewal recorded without receipt'::text AS void_reason
+ FROM payments p WHERE id IN (@@G@@,@@H@@);
+DELETE FROM payments WHERE id IN (@@G@@,@@H@@);
+UPDATE subscriptions SET debt_toman=@@L@@ WHERE id=@@E@@;
+INSERT INTO audit_events(kind,message,created_at) VALUES
+ ('followup_waiting','sid=@@F@@; restored independently; unpaid @@J@@; correction @@I@@',now()),
+ ('billing_correction','sid=@@F@@; void @@G@@; prior @@K@@ transferred to @@E@@; correction @@I@@',now()),
+ ('billing_correction','sid=@@E@@; void @@H@@; prior @@K@@ from @@F@@; total due @@L@@; correction @@I@@',now());
+COMMIT;
+SQL
+trap - EXIT
+if ! sql < "$B/check.sql"; then
+  result=$(echo "SELECT to_regclass('public.correction_@@I@@_void_payments') IS NULL;" | dc exec -T db sh -lc 'PGPASSWORD="$POSTGRES_PASSWORD" psql -XAt -U "$POSTGRES_USER" -d "$POSTGRES_DB"')
+  if [[ $result == t ]]; then restore; else echo CHECK_COMMIT_STATUS; fi
+  exit 1
+fi
+echo "COMMITTED. If startup fails keep patched files and rerun: docker compose -f docker-compose.yml -f docker-compose.sms.yml up -d --no-deps --no-build --pull never --force-recreate app customer-portal"
+dc up -d --no-deps --no-build --pull never --force-recreate --wait --wait-timeout 120 app customer-portal
+dc exec -T customer-portal cat /srv/billing_cycle_live.py | cmp - "$P"
+dc exec -T app grep -n REPAIR_@@I@@ /app/app/main.py
+sql <<'SQL'
+SELECT id,monthly_fee_toman,debt_toman,payment_status,expiry_date,
+(SELECT kind FROM audit_events WHERE message LIKE 'sid='||s.id||';%' AND kind IN ('followup_clear','followup_cut','followup_waiting') ORDER BY id DESC LIMIT 1) AS state
+FROM subscriptions s WHERE id IN (@@E@@,@@F@@);
+SELECT id,amount_toman FROM correction_@@I@@_void_payments;
+SQL
