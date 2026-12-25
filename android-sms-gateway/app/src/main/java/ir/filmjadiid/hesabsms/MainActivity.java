@@ -123,9 +123,9 @@ public final class MainActivity extends Activity {
         LinearLayout alertPanel=block();
         root.addView(alertPanel,verticalMargin(dp(15)));
         alertPanel.addView(label("هشدار ترافیک سرورهای مایا",18,Color.WHITE,true));
-        alertPanel.addView(label("وقتی مانده تخمینی RX هر سرور کمتر از ۱۰ گیگ شود، اندروید اعلان می‌دهد. بررسی پس‌زمینه دوره‌ای است و فوریِ تضمینی نیست.",12,MUTED,false));
+        alertPanel.addView(label("مانده پنل زیر ۳۰ و ۱۰ گیگ و اختلال پایش، حداکثر ۶ اعلان در روز. بررسی پس‌زمینه دوره‌ای است و فوریِ تضمینی نیست.",12,MUTED,false));
         Button alertToggle=button(
-            Prefs.alertsEnabled(this)?"غیرفعال‌کردن هشدار":"فعال‌کردن هشدار زیر ۱۰ گیگ",
+            Prefs.alertsEnabled(this)?"غیرفعال‌کردن هشدار":"فعال‌کردن هشدار دیتاسنتر",
             0xff30476b,Color.WHITE);
         mayaAlertToggle=alertToggle;
         alertPanel.addView(alertToggle,verticalMargin(dp(8)));
@@ -149,7 +149,7 @@ public final class MainActivity extends Activity {
                 toast("پایش ترافیک مایا فعال شد");
             }
             alertToggle.setText(Prefs.alertsEnabled(this)?
-                "غیرفعال‌کردن هشدار":"فعال‌کردن هشدار زیر ۱۰ گیگ");
+                "غیرفعال‌کردن هشدار":"فعال‌کردن هشدار دیتاسنتر");
         });
         Button checkNow=button("بررسی ترافیک همین الان",0xff263653,Color.WHITE);
         alertPanel.addView(checkNow,verticalMargin(dp(8)));
@@ -177,7 +177,7 @@ public final class MainActivity extends Activity {
                 results[0]!=android.content.pm.PackageManager.PERMISSION_GRANTED)){
             Prefs.setAlertsEnabled(this,false);
             MayaTrafficAlertJob.cancel(this);
-            if(mayaAlertToggle!=null)mayaAlertToggle.setText("فعال‌کردن هشدار زیر ۱۰ گیگ");
+            if(mayaAlertToggle!=null)mayaAlertToggle.setText("فعال‌کردن هشدار دیتاسنتر");
             toast("مجوز اعلان داده نشد؛ هشدار مایا غیرفعال شد");
         }
     }

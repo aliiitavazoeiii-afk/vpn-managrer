@@ -128,8 +128,9 @@ public final class MayaTrafficAlertJob extends JobService {
         String token=Prefs.token(this);
         if(!base.startsWith("https://")||token.length()<24)
             throw new IllegalStateException("missing authenticated HTTPS gateway");
-        URL endpoint=new URL(base+"/sms-gateway/v5/maya/low-traffic");
+        URL endpoint=new URL(base+"/sms-gateway/v6/maya/provider");
         HttpURLConnection conn=(HttpURLConnection)endpoint.openConnection();
+        conn.setInstanceFollowRedirects(false);
         conn.setConnectTimeout(7000);
         conn.setReadTimeout(8000);
         conn.setRequestProperty("X-SMS-Gateway-Token",token);
@@ -163,7 +164,7 @@ public final class MayaTrafficAlertJob extends JobService {
 
     private void handleSnapshot(JSONObject doc){
         if(!Prefs.alertsEnabled(this) || !doc.optBoolean("ok",false) ||
-                !doc.optBoolean("estimate_only",false) ||
+                !"provider_v2".equals(doc.optString("source")) ||
                 doc.optDouble("threshold_gb",0)!=10.0)
             return;
         long now=System.currentTimeMillis()/1000L;
@@ -177,26 +178,35 @@ public final class MayaTrafficAlertJob extends JobService {
         if(allowed && Build.VERSION.SDK_INT>=26){
             NotificationChannel channel=new NotificationChannel(CHANNEL,
                     "هشدار کاهش ترافیک مایا", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("هشدار تخمینی زیر ۱۰ گیگ برای سرورهای مایا");
+            channel.setDescription("مانده دیتاسنتر و اختلال در پایش");
             manager.createNotificationChannel(channel);
         }
 
         for(int index=0;index<IDS.length;index++){
             String id=IDS[index];
             JSONObject item=servers.optJSONObject(id);
-            if(item==null || !"provisional".equals(item.optString("state","")) ||
-                    item.optBoolean("is_provider_verified",true))
-                continue;
+            if(item==null) continue;
             double remaining=item.optDouble("remaining_gb",Double.NaN);
-            if(Double.isNaN(remaining)||Double.isInfinite(remaining)||remaining<0)
+            boolean missing=!"observed".equals(item.optString("state")) ||
+                    !Double.isFinite(remaining) || remaining<0;
+            int level=missing?3:remaining<10?2:remaining<30?1:0;
+            String key="level13_"+id;
+            int old=flags.getInt(key,-1);
+            if(level==0){
+                flags.edit().putInt(key,0).apply();
+                manager.cancel(61210+index);
                 continue;
-            boolean warned=flags.getBoolean("warned_"+id,false);
-            if(remaining>=12.0){
-                flags.edit().putBoolean("warned_"+id,false).apply();
-            }else if(remaining<10.0 && !warned && allowed && Prefs.alertsEnabled(this)){
-                String title="هشدار ترافیک "+NAMES[index];
-                String body="مانده تخمینی: "+String.format(new Locale("fa","IR"),"%.2f",remaining)
-                        +" گیگ؛ کمتر از ۱۰ گیگ. مقدار دیتاسنتر تأیید نشده است.";
+            }
+            if(level==old) continue;
+            java.text.SimpleDateFormat fmt=new java.text.SimpleDateFormat("yyyyMMdd",Locale.US);
+            fmt.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Tehran"));
+            String day=fmt.format(new java.util.Date());
+            int count=day.equals(flags.getString("day13",""))?flags.getInt("count13",0):0;
+            if(count<6 && allowed && Prefs.alertsEnabled(this)){
+                String title=(missing?"اختلال پایش ":level==2?"هشدار فوری ":"هشدار ترافیک ")+NAMES[index];
+                String body=missing?"اطلاعات تازه از پنل سرویس‌دهنده در دسترس نیست.":
+                        "مانده طبق پنل: "+String.format(new Locale("fa","IR"),"%.2f",remaining)
+                        +(level==2?" گیگ؛ زیر ۱۰ گیگ":" گیگ؛ زیر ۳۰ گیگ");
                 Intent open=new Intent(this,MainActivity.class);
                 open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 PendingIntent pending=PendingIntent.getActivity(this,61210+index,open,
@@ -211,7 +221,7 @@ public final class MayaTrafficAlertJob extends JobService {
                         .setCategory(Notification.CATEGORY_STATUS)
                         .build();
                 manager.notify(61210+index,note);
-                flags.edit().putBoolean("warned_"+id,true).commit();
+                flags.edit().putInt(key,level).putString("day13",day).putInt("count13",count+1).commit();
             }
         }
     }

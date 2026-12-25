@@ -1,8 +1,8 @@
-name: Build Hesab WhatsApp Maya Low Traffic Alert V12
+name: Build Hesab WhatsApp Maya Low Traffic Alert V13
 on:
   push:
     branches:
-      - feat/maya-low-traffic-android-alert-v12
+      - feat/maya-provider-android-v13
     paths:
       - "android-sms-gateway/**"
       - "patches/sms_maya_low_traffic_v12.py"
@@ -61,9 +61,9 @@ jobs:
           assert "BIND_JOB_SERVICE" in manifest
           assert "15L*60L*1000L" in job
           assert "setPersisted(true)" in job
-          assert "v5/maya/low-traffic" in job
+          assert "v6/maya/provider" in job
           assert 'applicationId "ir.filmjadiid.hesabsms"' in gradle
-          assert "versionCode 8" in gradle
+          assert "versionCode 9" in gradle
           assert "https://wa.me/" in helper
           print("WHATSAPP_MANUAL_FLOW_AND_LOW_TRAFFIC_JOB=PASS")
           PY
@@ -80,7 +80,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hesab-WhatsApp-Maya-Alert-V12
+          name: Hesab-WhatsApp-Maya-Alert-V13
           path: android-sms-gateway/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
