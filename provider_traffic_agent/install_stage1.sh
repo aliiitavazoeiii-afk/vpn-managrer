@@ -15,7 +15,14 @@ install -d -m 0755 "$APP"
 install -m 0644 "$SRC/agent.py" "$SRC/requirements.txt" "$APP/"
 python3 -m venv "$APP/venv"
 "$APP/venv/bin/pip" install -r "$APP/requirements.txt"
-runuser -u "$ACCOUNT" -- env HOME="$HOME_DIR" "$APP/venv/bin/playwright" install chromium
+if [[ "${1:-}" == "--system-browser" ]]; then
+  echo 'Using existing system browser; skipping browser CDN download.'
+elif [[ -n "${1:-}" ]]; then
+  echo 'Usage: install_stage1.sh [--system-browser]'; exit 2
+else
+  runuser -u "$ACCOUNT" -- env HOME="$HOME_DIR" "$APP/venv/bin/playwright" install chromium
+fi
+runuser -u "$ACCOUNT" -- env HOME="$HOME_DIR" "$APP/venv/bin/python" "$APP/agent.py" browser-probe
 cat > /usr/local/sbin/hesab-provider-traffic <<'WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail

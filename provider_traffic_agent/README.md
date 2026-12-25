@@ -2,7 +2,7 @@
 Independent read-only collector for the three provider service pages. Adds no route, app restart, database migration, VPN action, auto-purchase, or customer communication.
 
 ## Install and verify on management host
-Clone the feature branch to a separate directory, then run `bash provider_traffic_agent/install_stage1.sh` as root. This creates a dedicated unprivileged user and local virtual environment, downloads Chromium, and installs a command. It does not enable polling. Python 3 with venv support, system browser libraries, and access to the package/browser downloads are prerequisites. Do not disable browser sandboxing or TLS verification if installation/check fails.
+Clone the feature branch to a separate directory, then run `bash provider_traffic_agent/install_stage1.sh` as root. This creates a dedicated unprivileged user and local virtual environment, downloads Chromium, and installs a command. It does not enable polling. Python 3 with venv support, system browser libraries, and access to the package/browser downloads are prerequisites. Do not disable browser sandboxing or TLS verification if installation/check fails. If the Playwright CDN is unavailable, install a supported Chrome/Chromium distribution from your operating system's authorized package source (or use an existing installation) and run `bash provider_traffic_agent/install_stage1.sh --system-browser`. This mode skips downloads, finds the installed browser, and requires a successful sandboxed local browser probe before installing the command and timer units. System browser compatibility is not guaranteed; report the probe result. The probe opens local HTML only, never signs in.
 
 Use the three authorized direct service URLs (never commit them):
 

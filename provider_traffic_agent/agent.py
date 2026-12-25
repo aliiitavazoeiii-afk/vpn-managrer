@@ -6,6 +6,7 @@ import getpass
 import json
 import os
 import re
+import shutil
 import tempfile
 import sys
 import time
@@ -292,6 +293,35 @@ def safe_snapshot(state, now):
                        "next_due_at": row.get("next_due_at")}
     return {"format":"HESAB_PROVIDER_TRAFFIC_AGENT_V1","generated_at":now,"servers":result}
 
+def launch_browser(pw):
+    """Prefer the installed browser; no download, proxy, or TLS bypass at runtime."""
+    opts = {"headless": True, "chromium_sandbox": True}
+    for name in ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser"):
+        candidate = shutil.which(name, path="/usr/local/bin:/usr/bin:/bin:/snap/bin")
+        if candidate:
+            opts["executable_path"] = candidate
+            break
+    else:
+        if not Path(pw.chromium.executable_path).is_file():
+            raise AgentError("NO_SUPPORTED_BROWSER_INSTALLED")
+    try:
+        return pw.chromium.launch(**opts)
+    except Exception:
+        raise AgentError("BROWSER_START_FAILED")
+
+def browser_probe():
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser = launch_browser(pw)
+        try:
+            page = browser.new_page()
+            page.set_content("<title>Browser probe</title>")
+            if page.title() != "Browser probe":
+                raise AgentError("BROWSER_PROBE_FAILED")
+            print("BROWSER_PROBE=PASS")
+        finally:
+            browser.close()
+
 def poll(force=False):
     cfg = read(ROOT/"config.json")
     if not isinstance(cfg, dict):
@@ -305,7 +335,7 @@ def poll(force=False):
     if due:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True, chromium_sandbox=True)
+            browser = launch_browser(pw)
             try:
                 for provider in HOSTS:
                     sids = [sid for sid in due if IDS[sid]==provider]
@@ -351,7 +381,11 @@ def main():
     commands.add_parser("check")
     commands.add_parser("poll")
     commands.add_parser("status")
+    commands.add_parser("browser-probe")
     args = parser.parse_args()
+    if args.command == "browser-probe":
+        browser_probe()
+        return 0
     secure_root()
     lock = ROOT/"lock"
     fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
