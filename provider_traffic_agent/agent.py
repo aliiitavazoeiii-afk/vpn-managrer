@@ -114,15 +114,56 @@ def save(path, data):
         if os.path.exists(tmp):
             os.unlink(tmp)
 
+def routes(urls):
+    result = dict(IDS)
+    if valid_url(urls["maya1"], "mizban"):
+        result["maya1"] = "mizban"
+    seen = set()
+    for sid, provider in result.items():
+        url = urls[sid]
+        if not valid_url(url, provider):
+            raise AgentError("INVALID_CONFIG_URL")
+        key = (provider, int(parse_qs(urlparse(url).query)["id"][0]))
+        if key in seen:
+            raise AgentError("DUPLICATE_SERVICE_URL")
+        seen.add(key)
+    return result
+
+def switch_maya1(service_id):
+    # Caller holds the collector lock. Validate the new product in a private
+    # temporary browser context before committing any changes to live state.
+    if not re.fullmatch(r"[1-9][0-9]{0,11}", service_id):
+        raise AgentError("INVALID_PRODUCT_ID")
+    cfg = read(ROOT/"config.json")
+    url = "https://" + HOSTS["mizban"] + "/clientarea.php?action=productdetails&id=" + service_id
+    urls = dict(cfg["urls"], maya1=url)
+    routes(urls)
+    state = read(ROOT/"state.json", {})
+    old = state.get("maya1", {}) if same_service(cfg["urls"]["maya1"], url, "mizban") else {}
+    from playwright.sync_api import sync_playwright
+    storage = read(ROOT/"mizban.session.json")
+    with tempfile.TemporaryDirectory(dir=ROOT) as td, sync_playwright() as pw:
+        browser = launch_browser(pw)
+        try:
+            ctx = browser.new_context(storage_state=storage) if storage else browser.new_context()
+            obs = observe(ctx, url, "mizban", cfg["credentials"]["mizban"], Path(td)/"test.json")
+        finally:
+            browser.close()
+    now = int(time.time())
+    row = update_row(old, obs, None, now)
+    if row["state"] != "observed":
+        raise AgentError("NEW_PRODUCT_DATA_STALE")
+    state["maya1"] = row
+    save(ROOT/"config.json", dict(cfg, urls=urls))
+    save(ROOT/"state.json", state)
+    save(ROOT/"snapshot.json", safe_snapshot(state, now))
+    print("MAYA1_VERIFIED", {k: obs[k] for k in ("used_gb", "total_gb", "remaining_gb", "fetched_at")})
+
 def configure(args):
     if not sys.stdin.isatty():
         raise AgentError("INTERACTIVE_TERMINAL_REQUIRED")
     urls = {"maya1": args.maya1, "maya-s3": args.maya3, "maya4": args.maya4}
-    for sid, url in urls.items():
-        if not valid_url(url, IDS[sid]):
-            raise AgentError("INVALID_SERVICE_URL_" + sid)
-    if urls["maya1"] == urls["maya4"]:
-        raise AgentError("DUPLICATE_SERVICE_URL")
+    routes(urls)
     credentials = {}
     for p in HOSTS:
         print("Credentials for", p, "(stored only in private config; never printed)")
@@ -375,9 +416,7 @@ def poll(force=False, only=None):
     cfg = read(ROOT/"config.json")
     if not isinstance(cfg, dict):
         raise AgentError("RUN_SETUP_FIRST")
-    for sid, provider in IDS.items():
-        if not valid_url(cfg["urls"][sid], provider):
-            raise AgentError("INVALID_CONFIG_URL")
+    providers = routes(cfg["urls"])
     state = read(ROOT/"state.json", {})
     now = int(time.time())
     due = [only] if only else [sid for sid in IDS if force or state.get(sid, {}).get("next_due_at",0) <= now]
@@ -387,7 +426,7 @@ def poll(force=False, only=None):
             browser = launch_browser(pw)
             try:
                 for provider in HOSTS:
-                    sids = [sid for sid in due if IDS[sid]==provider]
+                    sids = [sid for sid in due if providers[sid]==provider]
                     if not sids:
                         continue
                     session = ROOT/(provider+".session.json")
@@ -428,6 +467,7 @@ def main():
     for name in ("maya1","maya3","maya4"):
         setup.add_argument("--"+name, required=True)
     commands.add_parser("check").add_argument("--only", choices=tuple(IDS))
+    commands.add_parser("switch-maya1").add_argument("product_id")
     commands.add_parser("poll")
     commands.add_parser("status")
     commands.add_parser("browser-probe")
@@ -440,6 +480,9 @@ def main():
     fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd,"a+") as f:
         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.command=="switch-maya1":
+            switch_maya1(args.product_id)
+            return 0
         if args.command=="setup":
             configure(args)
             return 0
