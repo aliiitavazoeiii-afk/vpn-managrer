@@ -115,12 +115,31 @@ for _nv_path,_nv_fn in [('/my-file/accounts',_nv_list),('/my-file/account/{sid}'
     app.add_api_route(_nv_path,_nv_fn,methods=['GET'],include_in_schema=False)
 
 def _nv_first(page):
-    card=_re.search(r'<section id="sv-private-file".*?</section>',page,_re.S)
-    anchor='<div class="sv-top-grid">'
-    if not card or page.count(anchor)!=1 or 'sv-subscription' not in page:
-        raise RuntimeError('Unexpected services dashboard')
-    page=page[:card.start()]+page[card.end():]
-    return page.replace(anchor,card.group()+anchor,1)
+    link='href="/my-file/accounts"'
+    if page.count(link)!=1:
+        raise RuntimeError("Expected one account download link")
+    pos=page.index(link)
+    stack=[]
+    for tag in _re.finditer(r'</?section\b[^>]*>',page[:pos],_re.I):
+        if tag.group()[1]=='/':
+            if stack: stack.pop()
+        else:
+            stack.append(tag.start())
+    if not stack: raise RuntimeError("File card section missing")
+    start=stack[-1]
+    end=_re.search(r'</section\s*>',page[pos:],_re.I)
+    if not end: raise RuntimeError("Unclosed file card")
+    stop=pos+end.end()
+    card=page[start:stop]
+    rest=page[:start]+page[stop:]
+    root=_re.search(r'<main\b[^>]*>',rest,_re.I) or _re.search(r'<body\b[^>]*>',rest,_re.I)
+    at=root.end() if root else 0
+    first=_re.search(r'<section\b|href=["\x27]/\?view=payments',rest[at:],_re.I)
+    limit=at+first.start() if first else len(rest)
+    head=_re.search(r'</header\s*>',rest[at:limit],_re.I)
+    if head: at+=head.end()
+    elif not root: at=limit
+    return rest[:at]+card+rest[at:]
 _SV2_HTML=_nv_first(_SV2_HTML)
 if callable(globals().get('_pla_previous_home')):
     _nv_old_home=_pla_previous_home
