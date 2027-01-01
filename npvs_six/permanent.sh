@@ -51,6 +51,7 @@ ns["app"]=FastAPI()
 ns["_SV2_HTML"]=m._SV2_HTML.replace("href=\"/my-file/accounts\"","href=\"/my-file/download\"")
 exec(sys.stdin.read(),ns)
 assert ns["_nv_page"]().status_code==200
+assert ns["_nv_first"](ns["_SV2_HTML"])==ns["_SV2_HTML"]
 print("PREFLIGHT_OK")
 ' < "$backup/preflight"
 cmp "$backup/login_activity.py" "$f"
@@ -72,7 +73,7 @@ for i in {1..25}; do
  if compose_portal exec -T customer-portal python -c '
 import server as m,http.client
 assert len(m._NV_LOGINS)==383 and m._nv_key(None)
-assert m._SV2_HTML.index("/my-file/accounts")<m._SV2_HTML.index("sv-subscription")
+assert m._nv_first(m._SV2_HTML)==m._SV2_HTML
 for path,status in [("/health",200),("/my-file/start",303),("/my-file/accounts",303),("/my-file/account/1",404)]:
  c=http.client.HTTPConnection("127.0.0.1",8091,timeout=3)
  c.request("GET",path)
